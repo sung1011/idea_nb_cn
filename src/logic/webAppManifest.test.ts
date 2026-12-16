@@ -21,7 +21,7 @@ describe('web app manifest, versions, and icon assets', () => {
     }
     const html = readFileSync(resolve(process.cwd(), 'index.html'), 'utf8')
 
-    expect(pkg.version).toBe('0.1.2')
+    expect(pkg.version).toBe('0.1.3')
     expect(versions[0]?.version).toBe(pkg.version)
     expect(manifest.name).toBe('一起认')
     expect(manifest.short_name).toBe('一起认')

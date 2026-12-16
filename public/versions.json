@@ -1,5 +1,11 @@
 [
   {
+    "id": "v0.1.3",
+    "version": "0.1.3",
+    "date": "2026-12-16",
+    "summary": "收紧更新清缓存范围：仅清理本游戏（/idea_nb_cn/ 与 ideaNbCn.*）相关的 Cache Storage 条目、Service Worker 作用域与会话键，绝不影响同域下的「一起算」等其他应用。"
+  },
+  {
     "id": "v0.1.2",
     "version": "0.1.2",
     "date": "2026-12-16",
