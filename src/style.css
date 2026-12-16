@@ -1,0 +1,132 @@
+:root {
+  color-scheme: light;
+  --bg: #fff4e4;
+  --ink: #3b2a1a;
+  --paper: #fffdf8;
+  --cream-mid: #faeedc;
+  --cream-deep: #e8cfa9;
+  --wood-light: #f8e7cc;
+  --wood-mid: #ead0a8;
+  --wood-dark: #c89b68;
+  --wood-edge: #9d7144;
+  --slot-bg: #ecd0a6;
+  --muted: #7d6249;
+  --teal: #2a9d8f;
+  --teal-light: #3eb8a9;
+  --teal-dark: #1b6b61;
+  --coral: #e76f51;
+  --coral-light: #f38b70;
+  --coral-dark: #b84b30;
+  --gold: #f4a261;
+  --gold-dark: #c67635;
+  --leaf: #4d9b58;
+  --leaf-dark: #2f6c39;
+  --line: #3b2a1a;
+  --bevel-paper:
+    inset 0 2px 0 #ffffff,
+    inset 0 -3px 0 #ebd6b7,
+    0 4px 0 #9f7952,
+    0 7px 14px rgba(59, 42, 26, 0.1);
+  --bevel-wood:
+    inset 0 2px 0 rgba(255, 253, 248, 0.85),
+    inset 0 -4px 0 rgba(176, 127, 74, 0.28),
+    0 5px 0 #9c6f41,
+    0 10px 18px rgba(59, 42, 26, 0.12);
+  --bevel-teal:
+    inset 0 2px 0 rgba(255, 255, 255, 0.42),
+    inset 0 -3px 0 rgba(17, 71, 64, 0.28),
+    0 4px 0 #185e55,
+    0 7px 14px rgba(24, 94, 85, 0.22);
+  --font-ui:
+    "SF Pro Rounded",
+    ui-rounded,
+    "Hiragino Maru Gothic ProN",
+    "PingFang SC",
+    "Hiragino Sans GB",
+    "Noto Sans SC",
+    "Microsoft YaHei",
+    system-ui,
+    sans-serif;
+  --font-hanzi:
+    "Kaiti SC",
+    "STKaiti",
+    "KaiTi",
+    "BiauKai",
+    "LXGW WenKai",
+    "PingFang SC",
+    "Hiragino Sans GB",
+    "Noto Sans SC",
+    "Microsoft YaHei",
+    serif;
+  --font-pinyin:
+    "SF Pro Rounded",
+    ui-rounded,
+    "Nunito",
+    "Quicksand",
+    "Segoe UI",
+    system-ui,
+    sans-serif;
+  font-family: var(--font-ui);
+  font-size: 18px;
+  line-height: 1.4;
+  color: var(--ink);
+  background: var(--bg);
+  -webkit-font-smoothing: antialiased;
+}
+
+* {
+  box-sizing: border-box;
+  -webkit-tap-highlight-color: transparent;
+}
+
+html,
+body,
+#app {
+  min-height: 100%;
+  margin: 0;
+}
+
+body {
+  min-height: 100dvh;
+  background:
+    radial-gradient(ellipse 65% 42% at 14% 6%, rgba(255, 224, 178, 0.65) 0%, transparent 72%),
+    radial-gradient(ellipse 58% 38% at 88% 8%, rgba(255, 208, 189, 0.48) 0%, transparent 70%),
+    radial-gradient(ellipse 70% 45% at 50% 98%, rgba(238, 209, 168, 0.42) 0%, transparent 75%),
+    linear-gradient(180deg, #fff7eb 0%, var(--bg) 52%, #fcecd6 100%);
+}
+
+button,
+select,
+input {
+  font: inherit;
+  color: inherit;
+}
+
+button {
+  cursor: pointer;
+  touch-action: manipulation;
+  transition:
+    transform 0.1s ease,
+    box-shadow 0.1s ease,
+    filter 0.15s ease;
+}
+
+button:disabled {
+  cursor: default;
+}
+
+button:focus-visible,
+select:focus-visible,
+input:focus-visible {
+  outline: 3px solid var(--gold);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}

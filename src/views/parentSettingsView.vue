@@ -1,0 +1,323 @@
+<script setup lang="ts">
+import versionRow from '../components/versionRow.vue'
+import { BANK_SCOPE_OPTIONS, type BankScope } from '../data/hanziBank'
+import type { VersionGroup } from '../logic/appVersion'
+import type { InstallKind } from '../logic/installPrompt'
+
+defineProps<{
+  showPinyin: boolean
+  soundEnabled: boolean
+  bankScope: BankScope
+  storageMessage: string
+  resetConfirming: boolean
+  buildVersion: string
+  pending: VersionGroup[]
+  history: VersionGroup[]
+  updating: boolean
+  showInstall: boolean
+  installKind: InstallKind
+  installGuide: string
+  installBusy: boolean
+}>()
+
+const emit = defineEmits<{
+  close: []
+  pinyin: [enabled: boolean]
+  sound: [enabled: boolean]
+  scope: [scope: BankScope]
+  resetAsk: []
+  resetCancel: []
+  resetConfirm: []
+  update: []
+  install: []
+}>()
+</script>
+
+<template>
+  <section class="settings" data-settings-view>
+    <header class="head">
+      <p class="head-note">拼音、字库、声音与本机数据</p>
+      <button type="button" class="back" data-settings-back @click="emit('close')">返回</button>
+    </header>
+
+    <div class="body">
+      <p class="label">拼音显示</p>
+      <div class="two-col" role="radiogroup" aria-label="拼音显示开关" data-pinyin-toggle>
+        <button
+          type="button"
+          class="chip"
+          :class="{ on: showPinyin }"
+          :aria-pressed="showPinyin"
+          data-pinyin-on
+          @click="emit('pinyin', true)"
+        >
+          显示拼音
+        </button>
+        <button
+          type="button"
+          class="chip"
+          :class="{ on: !showPinyin }"
+          :aria-pressed="!showPinyin"
+          data-pinyin-off
+          @click="emit('pinyin', false)"
+        >
+          隐藏拼音
+        </button>
+      </div>
+      <p class="hint">即时生效于所有字牌、贴纸册与完成页。</p>
+
+      <p class="label">摘果子字库范围</p>
+      <div class="three-col" role="radiogroup" aria-label="摘果子字库范围" data-scope-toggle>
+        <button
+          v-for="item in BANK_SCOPE_OPTIONS"
+          :key="item.id"
+          type="button"
+          class="chip"
+          :class="{ on: bankScope === item.id }"
+          :aria-pressed="bankScope === item.id"
+          :data-scope-option="item.id"
+          @click="emit('scope', item.id)"
+        >
+          {{ item.label }}
+        </button>
+      </div>
+      <p class="hint">仅作用于之后新开的「🍎 摘果子」局；进行中的旧局不改题。</p>
+
+      <p class="label">音效与朗读</p>
+      <div class="two-col" role="radiogroup" aria-label="音效开关" data-sound-toggle>
+        <button
+          type="button"
+          class="chip"
+          :class="{ on: soundEnabled }"
+          :aria-pressed="soundEnabled"
+          @click="emit('sound', true)"
+        >
+          开启声音
+        </button>
+        <button
+          type="button"
+          class="chip"
+          :class="{ on: !soundEnabled }"
+          :aria-pressed="!soundEnabled"
+          @click="emit('sound', false)"
+        >
+          静音
+        </button>
+      </div>
+
+      <p class="label">当前版本 {{ buildVersion }}</p>
+      <p v-if="pending.length === 0" class="locked">已是最新</p>
+      <div v-else class="update-box">
+        <button type="button" class="install" :disabled="updating" @click="emit('update')">更新</button>
+        <version-row
+          v-for="group in pending"
+          :key="`pending-${group.version}`"
+          :version="group.version"
+          :date="group.date"
+          :summaries="group.summaries"
+        />
+      </div>
+
+      <template v-if="showInstall">
+        <p class="label">安装到桌面</p>
+        <button type="button" class="install" :disabled="installBusy" @click="emit('install')">
+          安装到桌面
+        </button>
+        <p class="hint" :data-install-kind="installKind">{{ installGuide }}</p>
+      </template>
+
+      <p class="label">更新说明</p>
+      <div class="history-list">
+        <version-row
+          v-for="group in history"
+          :key="group.version"
+          :version="group.version"
+          :date="group.date"
+          :summaries="group.version === buildVersion ? ['当前版本', ...group.summaries] : group.summaries"
+        />
+        <p v-if="history.length === 0" class="locked">暂时还没有更新说明。</p>
+      </div>
+
+      <p v-if="storageMessage" class="warn">{{ storageMessage }}</p>
+
+      <template v-if="!resetConfirming">
+        <button type="button" class="danger" data-reset-ask @click="emit('resetAsk')">
+          重置本应用数据
+        </button>
+      </template>
+      <div v-else class="confirm">
+        <p>只清除本应用在这台设备上的未完成进度、贴纸与设置，不能恢复。</p>
+        <div class="row">
+          <button type="button" class="ghost" @click="emit('resetCancel')">取消</button>
+          <button type="button" class="danger" data-reset-confirm @click="emit('resetConfirm')">
+            确认重置
+          </button>
+        </div>
+      </div>
+    </div>
+  </section>
+</template>
+
+<style scoped>
+.settings {
+  display: grid;
+  gap: 10px;
+  padding-bottom: 12px;
+}
+
+.head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding-bottom: 8px;
+  border-bottom: 1.5px dashed rgba(59, 42, 26, 0.16);
+}
+
+.head-note {
+  margin: 0;
+  font-size: 0.94rem;
+  font-weight: 750;
+  color: var(--muted);
+}
+
+.body,
+.history-list,
+.update-box {
+  display: grid;
+  gap: 10px;
+}
+
+.label,
+.locked,
+.warn,
+.confirm p,
+.hint {
+  margin: 0;
+}
+
+.label {
+  margin-top: 6px;
+  font-size: 0.98rem;
+  font-weight: 800;
+  color: #5b3f26;
+}
+
+.back,
+.chip,
+.danger,
+.ghost,
+.install {
+  min-height: 48px;
+  padding: 8px 14px 10px;
+  border: 2.5px solid var(--line);
+  border-radius: 16px;
+  background: linear-gradient(180deg, #fffdf9 0%, #f6e4c8 100%);
+  box-shadow:
+    inset 0 2px 0 #ffffff,
+    0 3px 0 #9f7952;
+  font-weight: 800;
+}
+
+.back:active,
+.chip:active,
+.danger:active,
+.ghost:active,
+.install:active:not(:disabled) {
+  transform: translateY(2px);
+  box-shadow:
+    inset 0 2px 0 rgba(255, 255, 255, 0.5),
+    0 1px 0 #9f7952;
+}
+
+.chip.on {
+  background: linear-gradient(180deg, #3bb8a8 0%, #269284 100%);
+  color: #fffdf8;
+  box-shadow: var(--bevel-teal);
+}
+
+.two-col {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.three-col {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.three-col .chip {
+  font-size: 0.88rem;
+  padding: 8px 6px 10px;
+}
+
+.locked {
+  padding: 12px 14px;
+  border: 2.5px solid var(--line);
+  border-radius: 18px;
+  background: linear-gradient(180deg, #fffdf9 0%, #f8ebd5 100%);
+  box-shadow:
+    inset 0 2px 0 #ffffff,
+    0 3px 0 #b18b62;
+  font-weight: 700;
+}
+
+.warn,
+.confirm p {
+  color: var(--coral-dark);
+  font-weight: 700;
+}
+
+.confirm {
+  margin-top: 4px;
+  padding: 12px 14px;
+  border: 2.5px solid var(--line);
+  border-radius: 18px;
+  background: #fff3eb;
+  box-shadow: 0 3px 0 #b87e65;
+}
+
+.hint {
+  color: var(--muted);
+  font-size: 0.88rem;
+  font-weight: 650;
+  line-height: 1.4;
+}
+
+.danger {
+  margin-top: 6px;
+  width: 100%;
+  background: linear-gradient(180deg, #f07e62 0%, #d95a3c 100%);
+  color: #fffdf8;
+  box-shadow:
+    inset 0 2px 0 rgba(255, 255, 255, 0.35),
+    0 4px 0 #963922;
+}
+
+.confirm .danger {
+  margin-top: 0;
+}
+
+.install {
+  width: 100%;
+  background: linear-gradient(180deg, #3bb8a8 0%, #269284 100%);
+  color: #fffdf8;
+  box-shadow: var(--bevel-teal);
+}
+
+.row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.update-box {
+  padding: 10px;
+  border: 2.5px solid var(--line);
+  border-radius: 20px;
+  background: rgba(255, 253, 248, 0.65);
+}
+</style>
