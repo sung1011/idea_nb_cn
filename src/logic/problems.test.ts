@@ -6,7 +6,6 @@ import {
   evaluateBasket,
   isValidMarketQuestion,
 } from './marketProblem'
-import { buildOrchardRound, isValidOrchardQuestion } from './orchardProblem'
 import { buildPictoRound, isValidPictoQuestion } from './pictoProblem'
 
 function seededRng(seed = 42): () => number {
@@ -16,35 +15,6 @@ function seededRng(seed = 42): () => number {
     return state / 0x100000000
   }
 }
-
-describe('orchardProblem', () => {
-  it('generates 10 valid questions with no homophone syllable clashes among 4 options', () => {
-    const round = buildOrchardRound({ scope: 'all', rng: seededRng(7) })
-    expect(round).toHaveLength(10)
-
-    const targetIds = new Set<string>()
-    for (const q of round) {
-      expect(isValidOrchardQuestion(q)).toBe(true)
-      expect(targetIds.has(q.targetId)).toBe(false)
-      targetIds.add(q.targetId)
-
-      const syllables = q.optionIds.map((id) => getHanziById(id)!.syllable)
-      expect(new Set(syllables).size).toBe(4)
-    }
-  })
-
-  it('gently mixes at most 2 review characters that belong to the selected scope', () => {
-    const round = buildOrchardRound({
-      scope: 'tier1',
-      reviewIds: ['hua', 'shan', 'shui', 'hong'], // hong is tier3 so ignored in tier1
-      rng: seededRng(11),
-    })
-    const targets = new Set(round.map((q) => q.targetId))
-    expect(targets.has('hua')).toBe(true)
-    expect(targets.has('shan')).toBe(true)
-    expect(targets.has('hong')).toBe(false)
-  })
-})
 
 describe('pictoProblem', () => {
   it('generates 10 valid pictograph questions with distinct syllables', () => {

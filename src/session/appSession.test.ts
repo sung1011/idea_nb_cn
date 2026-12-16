@@ -41,9 +41,22 @@ function makeManualTimer() {
   }
 }
 
-describe('appSession lifecycle and persistence across all 9 plays', () => {
-  it('persists pinyin toggle, scope, and independent progress across old & new plays', () => {
+describe('appSession lifecycle and persistence across all 5 plays', () => {
+  it('defaults to trace, gracefully migrates removed saved activePlay, and persists progress across modes', () => {
     const storage = createMemoryStorage()
+    // 模拟旧存档停留在已移除的 orchard 玩法
+    storage.setItem(
+      STORAGE_KEY,
+      JSON.stringify({
+        version: 1,
+        showPinyin: true,
+        soundEnabled: true,
+        bankScope: 'tier1',
+        activePlay: 'orchard',
+        unlockedStickers: ['star'],
+      }),
+    )
+
     const timer = makeManualTimer()
     const speech = { speak: vi.fn(() => true), cancel: vi.fn() }
     const sound = { play: vi.fn() }
@@ -57,27 +70,25 @@ describe('appSession lifecycle and persistence across all 9 plays', () => {
       rng: () => 0.25,
     })
 
-    expect(session.state.showPinyin).toBe(true)
+    // 自动回退到首位玩法「萤火虫」，且保留已有贴纸
+    expect(session.state.activePlay).toBe('trace')
+    expect(session.state.unlockedStickers).toEqual(['star'])
+
     session.setShowPinyin(false)
 
-    // 摘果子答错一次记录到 reviewIds，答对一题前进到第 2 题
-    const firstQ = session.orchardQuestion.value!
+    // 切换到魔术窗答错记录 reviewIds，答对前进到第 2 题
+    session.switchPlay('picto')
+    const firstQ = session.pictoQuestion.value!
     const wrongId = firstQ.optionIds.find((id) => id !== firstQ.targetId)!
-    session.pickOrchardFruit(wrongId)
+    session.pickPictoCard(wrongId)
     expect(session.state.reviewIds).toContain(firstQ.targetId)
     timer.flushAll()
-    session.pickOrchardFruit(firstQ.targetId)
+    session.pickPictoCard(firstQ.targetId)
     timer.flushAll()
-    expect(session.state.orchard!.index).toBe(1)
+    expect(session.state.picto!.index).toBe(1)
+    expect(session.state.reviewIds).not.toContain(firstQ.targetId)
 
-    // 切换到拼词机，转动滚筒并验证持久化
-    session.switchPlay('wheel')
-    const initLeft = session.state.wheel!.leftIndex
-    session.stepWheelLeft(1)
-    expect(session.state.wheel!.leftIndex).not.toBe(initLeft)
-    const savedLeft = session.state.wheel!.leftIndex
-
-    // 切换到萤火虫，画完第 1 笔并验证持久化
+    // 切回萤火虫画一笔，并切去逛超市放 1 块木牌
     session.switchPlay('trace')
     const traceEntry = session.traceEntry.value!
     if (traceEntry.strokes.length > 1) {
@@ -85,21 +96,19 @@ describe('appSession lifecycle and persistence across all 9 plays', () => {
       expect(session.state.trace!.completedStrokes).toBe(1)
     }
 
-    // 切换到拼积木，放入 1 块积木
-    session.switchPlay('blocks')
-    const firstPartId = session.blocksQuestion.value!.trayParts[0]!.id
-    session.tapTrayPart(firstPartId)
-    expect(session.state.blocks!.slots[0]).toBe(firstPartId)
+    session.switchPlay('market')
+    const shelfFirst = session.marketQuestion.value!.shelfIds[0]!
+    session.tapShelfTile(shelfFirst)
+    expect(session.state.market!.basket[0]).toBe(shelfFirst)
 
     // 模拟刷新重新加载
     const reloaded = createAppSession({ storage, sound, speech, rng: () => 0.25 })
     expect(reloaded.state.showPinyin).toBe(false)
-    expect(reloaded.state.orchard!.index).toBe(1)
-    expect(reloaded.state.wheel!.leftIndex).toBe(savedLeft)
-    expect(reloaded.state.blocks!.slots[0]).toBe(firstPartId)
+    expect(reloaded.state.picto!.index).toBe(1)
+    expect(reloaded.state.market!.basket[0]).toBe(shelfFirst)
   })
 
-  it('completes a 10-question round in wheel, blocks, trace, dino, sand, fish, and market without re-dealing stickers', () => {
+  it('completes 10-question rounds in trace, sand, fish, and market without re-dealing stickers', () => {
     const storage = createMemoryStorage()
     const timer = makeManualTimer()
     const speech = { speak: vi.fn(() => true), cancel: vi.fn() }
@@ -114,48 +123,8 @@ describe('appSession lifecycle and persistence across all 9 plays', () => {
       rng: () => 0.4,
     })
 
-    // 跑通 10 题「🦖 喂恐龙」
-    session.switchPlay('dino')
-    for (let i = 0; i < 10; i += 1) {
-      session.pickDinoCookie(session.dinoQuestion.value!.targetId)
-      timer.flushAll()
-    }
-    expect(session.state.dino!.phase).toBe('complete')
-    const dinoSticker = session.state.dino!.stickerId
-    expect(dinoSticker).toBeTruthy()
-    expect(session.state.unlockedStickers).toHaveLength(1)
-
-    // 跑通 10 题「🎡 拼词机」
-    session.switchPlay('wheel')
-    for (let i = 0; i < 10; i += 1) {
-      const q = session.wheelQuestion.value!
-      const t = session.wheelTarget.value!
-      while (q.leftWheelIds[session.state.wheel!.leftIndex] !== t.leftId) {
-        session.stepWheelLeft(1)
-      }
-      while (q.rightWheelIds[session.state.wheel!.rightIndex] !== t.rightId) {
-        session.stepWheelRight(1)
-      }
-      session.pullWheelLever()
-      timer.flushAll()
-    }
-    expect(session.state.wheel!.phase).toBe('complete')
-    expect(session.state.unlockedStickers).toHaveLength(2)
-
-    // 跑通 10 题「🧩 拼积木」
-    session.switchPlay('blocks')
-    for (let i = 0; i < 10; i += 1) {
-      const comp = session.blocksCompound.value!
-      session.placeBlockPart(0, comp.parts[0].id)
-      session.placeBlockPart(1, comp.parts[1].id)
-      session.submitBlocks()
-      timer.flushAll()
-    }
-    expect(session.state.blocks!.phase).toBe('complete')
-    expect(session.state.unlockedStickers).toHaveLength(3)
-
     // 跑通 10 题「🪄 萤火虫」
-    session.switchPlay('trace')
+    expect(session.state.activePlay).toBe('trace')
     for (let i = 0; i < 10; i += 1) {
       const entry = session.traceEntry.value!
       for (let s = 0; s < entry.strokes.length; s += 1) {
@@ -164,7 +133,27 @@ describe('appSession lifecycle and persistence across all 9 plays', () => {
       timer.flushAll()
     }
     expect(session.state.trace!.phase).toBe('complete')
-    expect(session.state.unlockedStickers).toHaveLength(4)
+    const traceSticker = session.state.trace!.stickerId
+    expect(traceSticker).toBeTruthy()
+    expect(session.state.unlockedStickers).toHaveLength(1)
+
+    // 跑通 10 题「🧽 挖沙宝」
+    session.switchPlay('sand')
+    for (let i = 0; i < 10; i += 1) {
+      session.pickSandTile(session.sandQuestion.value!.targetId)
+      timer.flushAll()
+    }
+    expect(session.state.sand!.phase).toBe('complete')
+    expect(session.state.unlockedStickers).toHaveLength(2)
+
+    // 跑通 10 题「🎣 钓字鱼」
+    session.switchPlay('fish')
+    for (let i = 0; i < 10; i += 1) {
+      session.pickFish(session.fishQuestion.value!.targetId)
+      timer.flushAll()
+    }
+    expect(session.state.fish!.phase).toBe('complete')
+    expect(session.state.unlockedStickers).toHaveLength(3)
 
     // 跑通 10 题「🧺 逛超市」
     session.switchPlay('market')
@@ -177,15 +166,16 @@ describe('appSession lifecycle and persistence across all 9 plays', () => {
       timer.flushAll()
     }
     expect(session.state.market!.phase).toBe('complete')
-    expect(session.state.unlockedStickers).toHaveLength(5)
+    expect(session.state.unlockedStickers).toHaveLength(4)
 
-    // 切回恐龙完成页贴纸不变、不重复抽
-    session.switchPlay('dino')
-    expect(session.state.dino!.stickerId).toBe(dinoSticker)
-    expect(session.state.unlockedStickers).toHaveLength(5)
+    // 切回萤火虫完成页贴纸不变、不重复抽
+    session.switchPlay('trace')
+    expect(session.state.trace!.stickerId).toBe(traceSticker)
+    expect(session.state.unlockedStickers).toHaveLength(4)
 
-    // 重置清空全部进度和贴纸
+    // 重置清空全部进度和贴纸并回到默认玩法 trace
     session.confirmReset()
+    expect(session.state.activePlay).toBe('trace')
     expect(session.state.unlockedStickers).toHaveLength(0)
     expect(storage.getItem(STORAGE_KEY)).toBeTruthy()
   })

@@ -1,5 +1,5 @@
 import { getHanziById, hanziForScope, type BankScope, type HanziEntry } from '../data/hanziBank'
-import { pickDistractorIds, shuffleList } from './orchardProblem'
+import { pickDistractorIds, shuffleList } from './hanziSelection'
 import { ROUND_SIZE } from './playKind'
 
 export type SandQuestion = {

@@ -1,6 +1,6 @@
 import { getHanziById, HANZI_BANK } from '../data/hanziBank'
 import { getMarketPhraseById, MARKET_PHRASES, type MarketPhrase } from '../data/marketPhrases'
-import { shuffleList } from './orchardProblem'
+import { shuffleList } from './hanziSelection'
 import { ROUND_SIZE } from './playKind'
 
 export type MarketQuestion = {

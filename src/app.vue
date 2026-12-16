@@ -8,16 +8,12 @@ import { useAppVersions } from './composables/useAppVersions'
 import { useInstallPrompt } from './composables/useInstallPrompt'
 import { ROUND_SIZE } from './logic/playKind'
 import { createAppSession, type AppSession } from './session/appSession'
-import blocksView from './views/blocksView.vue'
-import dinoView from './views/dinoView.vue'
 import fishView from './views/fishView.vue'
 import marketView from './views/marketView.vue'
-import orchardView from './views/orchardView.vue'
 import parentSettingsView from './views/parentSettingsView.vue'
 import pictoView from './views/pictoView.vue'
 import sandView from './views/sandView.vue'
 import traceView from './views/traceView.vue'
-import wheelView from './views/wheelView.vue'
 
 const props = defineProps<{
   session?: AppSession
@@ -150,45 +146,44 @@ onUnmounted(() => {
         @speak-sticker="session.speakSticker"
       />
 
-      <orchard-view
+      <trace-view
         v-else-if="
-          session.state.activePlay === 'orchard' &&
-          session.state.orchard &&
-          session.orchardQuestion.value
+          session.state.activePlay === 'trace' &&
+          session.state.trace &&
+          session.traceQuestion.value &&
+          session.traceEntry.value
         "
-        :question="session.orchardQuestion.value"
-        :index="session.state.orchard.index"
+        :question="session.traceQuestion.value"
+        :entry="session.traceEntry.value"
+        :completed-strokes="session.state.trace.completedStrokes"
+        :index="session.state.trace.index"
         :total="ROUND_SIZE"
-        :hint-shown="session.state.orchard.hintShown"
         :show-pinyin="session.state.showPinyin"
         :busy="session.state.busy"
         :speaking="session.state.speaking"
         :prompt-heard="session.state.promptHeard"
         :feedback="session.state.feedback"
         @speak="session.speakCurrentPrompt(true)"
-        @toggle-hint="session.toggleOrchardHint"
-        @pick="session.pickOrchardFruit"
+        @stroke-done="session.completeTraceStroke"
+        @stroke-retry="session.retryTraceStroke"
       />
 
-      <dino-view
+      <picto-view
         v-else-if="
-          session.state.activePlay === 'dino' &&
-          session.state.dino &&
-          session.dinoQuestion.value
+          session.state.activePlay === 'picto' &&
+          session.state.picto &&
+          session.pictoQuestion.value
         "
-        :question="session.dinoQuestion.value"
-        :index="session.state.dino.index"
+        :question="session.pictoQuestion.value"
+        :index="session.state.picto.index"
         :total="ROUND_SIZE"
-        :hint-shown="session.state.dino.hintShown"
+        :morph-shown="session.state.picto.morphShown"
         :show-pinyin="session.state.showPinyin"
         :busy="session.state.busy"
-        :speaking="session.state.speaking"
-        :prompt-heard="session.state.promptHeard"
         :feedback="session.state.feedback"
         @speak="session.speakCurrentPrompt(true)"
-        @toggle-hint="session.toggleDinoHint"
-        @grab="session.grabDinoCookie"
-        @pick="session.pickDinoCookie"
+        @toggle-morph="session.togglePictoMorph"
+        @pick="session.pickPictoCard"
       />
 
       <sand-view
@@ -232,98 +227,6 @@ onUnmounted(() => {
         @toggle-hint="session.toggleFishHint"
         @hook="session.hookFish"
         @pick="session.pickFish"
-      />
-
-      <wheel-view
-        v-else-if="
-          session.state.activePlay === 'wheel' &&
-          session.state.wheel &&
-          session.wheelQuestion.value &&
-          session.wheelTarget.value
-        "
-        :question="session.wheelQuestion.value"
-        :target="session.wheelTarget.value"
-        :left-index="session.state.wheel.leftIndex"
-        :right-index="session.state.wheel.rightIndex"
-        :index="session.state.wheel.index"
-        :total="ROUND_SIZE"
-        :hint-shown="session.state.wheel.hintShown"
-        :show-pinyin="session.state.showPinyin"
-        :busy="session.state.busy"
-        :speaking="session.state.speaking"
-        :prompt-heard="session.state.promptHeard"
-        :feedback="session.state.feedback"
-        @speak="session.speakCurrentPrompt(true)"
-        @toggle-hint="session.toggleWheelHint"
-        @step-left="session.stepWheelLeft"
-        @step-right="session.stepWheelRight"
-        @pull="session.pullWheelLever"
-      />
-
-      <blocks-view
-        v-else-if="
-          session.state.activePlay === 'blocks' &&
-          session.state.blocks &&
-          session.blocksQuestion.value &&
-          session.blocksCompound.value
-        "
-        :question="session.blocksQuestion.value"
-        :compound="session.blocksCompound.value"
-        :slots="session.state.blocks.slots"
-        :index="session.state.blocks.index"
-        :total="ROUND_SIZE"
-        :hint-shown="session.state.blocks.hintShown"
-        :show-pinyin="session.state.showPinyin"
-        :busy="session.state.busy"
-        :speaking="session.state.speaking"
-        :prompt-heard="session.state.promptHeard"
-        :feedback="session.state.feedback"
-        @speak="session.speakCurrentPrompt(true)"
-        @toggle-hint="session.toggleBlocksHint"
-        @place-part="session.placeBlockPart"
-        @tap-tray-part="session.tapTrayPart"
-        @remove-slot="session.removeBlockSlot"
-        @submit="session.submitBlocks"
-      />
-
-      <trace-view
-        v-else-if="
-          session.state.activePlay === 'trace' &&
-          session.state.trace &&
-          session.traceQuestion.value &&
-          session.traceEntry.value
-        "
-        :question="session.traceQuestion.value"
-        :entry="session.traceEntry.value"
-        :completed-strokes="session.state.trace.completedStrokes"
-        :index="session.state.trace.index"
-        :total="ROUND_SIZE"
-        :show-pinyin="session.state.showPinyin"
-        :busy="session.state.busy"
-        :speaking="session.state.speaking"
-        :prompt-heard="session.state.promptHeard"
-        :feedback="session.state.feedback"
-        @speak="session.speakCurrentPrompt(true)"
-        @stroke-done="session.completeTraceStroke"
-        @stroke-retry="session.retryTraceStroke"
-      />
-
-      <picto-view
-        v-else-if="
-          session.state.activePlay === 'picto' &&
-          session.state.picto &&
-          session.pictoQuestion.value
-        "
-        :question="session.pictoQuestion.value"
-        :index="session.state.picto.index"
-        :total="ROUND_SIZE"
-        :morph-shown="session.state.picto.morphShown"
-        :show-pinyin="session.state.showPinyin"
-        :busy="session.state.busy"
-        :feedback="session.state.feedback"
-        @speak="session.speakCurrentPrompt(true)"
-        @toggle-morph="session.togglePictoMorph"
-        @pick="session.pickPictoCard"
       />
 
       <market-view

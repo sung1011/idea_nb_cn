@@ -36,25 +36,34 @@ describe('一起认 app UI flows', () => {
     document.body.innerHTML = ''
   })
 
-  it('switches cleanly across all 9 play modes and toggles pinyin visibility live via Settings', async () => {
+  it('defaults to trace first, picto second, switches across all 5 modes, and toggles pinyin live', async () => {
     globalThis.fetch = vi.fn().mockResolvedValue(
       new Response(
-        JSON.stringify([{ id: 'v0.2.0', version: '0.2.0', date: '2026-12-16', summary: '9 modes' }]),
+        JSON.stringify([{ id: 'v0.2.1', version: '0.2.1', date: '2026-12-16', summary: '5 modes' }]),
         { status: 200, headers: { 'Content-Type': 'application/json' } },
       ),
     ) as typeof fetch
     const { container, unmount } = mountApp()
     await nextTick()
 
-    // 默认在摘果子视图且显示拼音
-    expect(container.querySelector('[data-view="orchard"]')).not.toBeNull()
-    expect(container.querySelectorAll('[data-pinyin]').length).toBe(4)
+    // 默认在首位玩法「🪄 萤火虫」且显示拼音
+    expect(container.querySelector('[data-view="trace"]')).not.toBeNull()
+    expect(container.querySelector('[data-trace-pad]')).not.toBeNull()
+    expect(container.querySelectorAll('[data-pinyin]').length).toBeGreaterThan(0)
 
     const select = container.querySelector('[data-play-switch]') as HTMLSelectElement
-    expect(select.options.length).toBe(PLAY_OPTIONS.length)
-    expect(PLAY_OPTIONS.length).toBe(9)
+    expect(PLAY_OPTIONS.map((item) => item.id)).toEqual([
+      'trace',
+      'picto',
+      'sand',
+      'fish',
+      'market',
+    ])
+    expect(select.options.length).toBe(5)
+    expect(select.options[0]?.value).toBe('trace')
+    expect(select.options[1]?.value).toBe('picto')
 
-    // 依次切换到全部 9 个玩法，验证都能正常挂载对应视图
+    // 依次切换到全部 5 个玩法，验证都能正常挂载对应视图
     for (const item of PLAY_OPTIONS) {
       select.value = item.id
       select.dispatchEvent(new Event('change'))
@@ -72,40 +81,16 @@ describe('一起认 app UI flows', () => {
     await nextTick()
     expect(container.querySelectorAll('[data-pinyin]').length).toBe(0)
 
-    // 切到「喂恐龙」验证无拼音渲染（设置关闭后 play-switch 重新挂载，需重新获取元素）
+    // 切到「魔术窗」验证无拼音渲染且「变一变」正常
     const activeSelect = container.querySelector('[data-play-switch]') as HTMLSelectElement
-    activeSelect.value = 'dino'
+    activeSelect.value = 'picto'
     activeSelect.dispatchEvent(new Event('change'))
     await nextTick()
-    expect(container.querySelector('[data-view="dino"]')).not.toBeNull()
+    expect(container.querySelector('[data-view="picto"]')).not.toBeNull()
     expect(container.querySelectorAll('[data-pinyin]').length).toBe(0)
-
-    // 切到「拼词机」验证滚筒和拉杆存在
-    activeSelect.value = 'wheel'
-    activeSelect.dispatchEvent(new Event('change'))
+    ;(container.querySelector('[data-picto-morph-btn]') as HTMLButtonElement).click()
     await nextTick()
-    expect(container.querySelector('[data-wheel-left]')).not.toBeNull()
-    expect(container.querySelector('[data-wheel-right]')).not.toBeNull()
-    expect(container.querySelector('[data-wheel-pull]')).not.toBeNull()
-
-    // 切到「拼积木」验证点选 2 块托盘积木后按钮激活
-    activeSelect.value = 'blocks'
-    activeSelect.dispatchEvent(new Event('change'))
-    await nextTick()
-    const blocksSubmit = container.querySelector('[data-blocks-submit]') as HTMLButtonElement
-    expect(blocksSubmit.disabled).toBe(true)
-    const trayBtns = container.querySelectorAll('[data-tray-part]')
-    expect(trayBtns.length).toBe(4)
-    ;(trayBtns[0] as HTMLButtonElement).click()
-    ;(trayBtns[1] as HTMLButtonElement).click()
-    await nextTick()
-    expect(blocksSubmit.disabled).toBe(false)
-
-    // 切到「萤火虫」验证沙盘渲染
-    activeSelect.value = 'trace'
-    activeSelect.dispatchEvent(new Event('change'))
-    await nextTick()
-    expect(container.querySelector('[data-trace-pad]')).not.toBeNull()
+    expect(container.querySelector('.morph-char')).not.toBeNull()
 
     unmount()
   })

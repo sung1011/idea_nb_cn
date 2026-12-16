@@ -1,5 +1,5 @@
 import { getTraceById, TRACE_BANK, type TracePoint, type TraceStroke } from '../data/traceBank'
-import { shuffleList } from './orchardProblem'
+import { shuffleList } from './hanziSelection'
 import { ROUND_SIZE } from './playKind'
 
 export type TraceQuestion = {

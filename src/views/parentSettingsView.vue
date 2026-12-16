@@ -83,7 +83,7 @@ const emit = defineEmits<{
           {{ item.label }}
         </button>
       </div>
-      <p class="hint">作用于之后新开的摘果子、喂恐龙、挖沙宝、钓字鱼局；进行中的旧局不改题。</p>
+      <p class="hint">作用于之后新开的挖沙宝、钓字鱼局；进行中的旧局不改题。</p>
 
       <p class="label">音效与朗读</p>
       <div class="two-col" role="radiogroup" aria-label="音效开关" data-sound-toggle>

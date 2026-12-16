@@ -1,26 +1,13 @@
-export type PlayKind =
-  | 'orchard'
-  | 'dino'
-  | 'sand'
-  | 'fish'
-  | 'wheel'
-  | 'blocks'
-  | 'trace'
-  | 'picto'
-  | 'market'
+export type PlayKind = 'trace' | 'picto' | 'sand' | 'fish' | 'market'
 
 export const PLAY_OPTIONS: readonly {
   id: PlayKind
   label: string
 }[] = [
-  { id: 'orchard', label: '🍎 摘果子' },
-  { id: 'dino', label: '🦖 喂恐龙' },
-  { id: 'sand', label: '🧽 挖沙宝' },
-  { id: 'fish', label: '🎣 钓字鱼' },
-  { id: 'wheel', label: '🎡 拼词机' },
-  { id: 'blocks', label: '🧩 拼积木' },
   { id: 'trace', label: '🪄 萤火虫' },
   { id: 'picto', label: '🖼️ 魔术窗' },
+  { id: 'sand', label: '🧽 挖沙宝' },
+  { id: 'fish', label: '🎣 钓字鱼' },
   { id: 'market', label: '🧺 逛超市' },
 ]
 
