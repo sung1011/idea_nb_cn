@@ -15,7 +15,15 @@ const emit = defineEmits<{
 <template>
   <aside class="popover" aria-label="可用更新">
     <div class="sticky">
-      <button type="button" class="action" :disabled="updating" @click="emit('update')">更新</button>
+      <button
+        type="button"
+        class="action"
+        data-update-action
+        :disabled="updating"
+        @click="emit('update')"
+      >
+        {{ updating ? '正在清空缓存并更新...' : '清空缓存并更新' }}
+      </button>
     </div>
     <version-row
       v-for="group in pending"

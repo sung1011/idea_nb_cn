@@ -114,7 +114,9 @@ const emit = defineEmits<{
       <p class="label">当前版本 {{ buildVersion }}</p>
       <p v-if="pending.length === 0" class="locked">已是最新</p>
       <div v-else class="update-box">
-        <button type="button" class="install" :disabled="updating" @click="emit('update')">更新</button>
+        <button type="button" class="install" :disabled="updating" @click="emit('update')">
+          {{ updating ? '正在清空缓存并更新...' : '清空缓存并更新' }}
+        </button>
         <version-row
           v-for="group in pending"
           :key="`pending-${group.version}`"

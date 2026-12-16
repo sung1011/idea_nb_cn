@@ -1,5 +1,6 @@
 export const ACKED_VERSION_KEY = 'ideaNbCn.ackedVersion'
 export const RELOAD_PARAM = '_reload'
+export const VERSION_PARAM = '_v'
 
 export type AppVersion = {
   id: string
@@ -99,15 +100,23 @@ export function versionsUrl(baseUrl: string, now: number): string {
   return `${root}versions.json?t=${now}`
 }
 
-export function withReloadParam(href: string, now: number): string {
+export function withReloadParam(href: string, now: number, targetVersion?: string): string {
   const url = new URL(href)
   url.searchParams.set(RELOAD_PARAM, String(now))
+  if (targetVersion) {
+    url.searchParams.set(VERSION_PARAM, targetVersion)
+  } else {
+    url.searchParams.delete(VERSION_PARAM)
+  }
   return url.toString()
 }
 
 export function stripReloadParam(href: string): string | null {
   const url = new URL(href)
-  if (!url.searchParams.has(RELOAD_PARAM)) return null
+  const hadReload = url.searchParams.has(RELOAD_PARAM)
+  const hadVersion = url.searchParams.has(VERSION_PARAM)
+  if (!hadReload && !hadVersion) return null
   url.searchParams.delete(RELOAD_PARAM)
+  url.searchParams.delete(VERSION_PARAM)
   return `${url.pathname}${url.search}${url.hash}`
 }
