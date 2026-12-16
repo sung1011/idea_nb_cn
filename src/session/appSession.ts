@@ -1,7 +1,17 @@
 import { computed, reactive } from 'vue'
+import { getCompoundById, type CompoundEntry, type RadicalPart } from '../data/compoundBank'
 import { getHanziById, type BankScope, type HanziEntry } from '../data/hanziBank'
 import { getMarketPhraseById, type MarketPhrase } from '../data/marketPhrases'
+import { getTraceById, type TraceEntry } from '../data/traceBank'
+import { getWheelTargetById, type WheelTarget } from '../data/wheelCombos'
 import { clearAcked } from '../logic/appVersion'
+import {
+  buildBlocksRound,
+  evaluateBlockSlots,
+  type BlocksQuestion,
+} from '../logic/blocksProblem'
+import { buildDinoRound, type DinoQuestion } from '../logic/dinoProblem'
+import { buildFishRound, type FishQuestion } from '../logic/fishProblem'
 import {
   buildMarketRound,
   evaluateBasket,
@@ -10,6 +20,7 @@ import {
 import { buildOrchardRound, type OrchardQuestion } from '../logic/orchardProblem'
 import { buildPictoRound, type PictoQuestion } from '../logic/pictoProblem'
 import { ROUND_SIZE, type PlayKind } from '../logic/playKind'
+import { buildSandRound, type SandQuestion } from '../logic/sandProblem'
 import { createSoundPlayer, type SoundPlayer } from '../logic/soundEffects'
 import { createSpeechEngine, type SpeechEngine } from '../logic/speechEngine'
 import {
@@ -19,16 +30,29 @@ import {
   type StickerBag,
   type StickerId,
 } from '../logic/stickerPool'
+import { buildTraceRound, type TraceQuestion } from '../logic/traceProblem'
+import {
+  buildWheelRound,
+  wrapWheelIndex,
+  type WheelQuestion,
+} from '../logic/wheelProblem'
 import {
   clearAppStorage,
   clearMasteredHanzi,
+  defaultPersistedState,
   loadState,
   recordWrongHanzi,
   saveState,
+  type BlocksSnapshot,
+  type DinoSnapshot,
+  type FishSnapshot,
   type MarketSnapshot,
   type OrchardSnapshot,
   type PersistedState,
   type PictoSnapshot,
+  type SandSnapshot,
+  type TraceSnapshot,
+  type WheelSnapshot,
 } from '../storage/appStorage'
 
 export type FeedbackMood = 'idle' | 'correct' | 'wrong'
@@ -39,7 +63,7 @@ export type TransientFeedback = {
   pickedId: string | null
   /** 柔和文字/词组气泡提示（给家长或孩子顺带认识） */
   note: string
-  /** 超市玩法中弹回的格子索引 */
+  /** 双槽玩法（超市/拼积木）中弹回的格子索引 */
   wrongSlots: number[]
 }
 
@@ -67,24 +91,7 @@ export function createAppSession(deps: SessionDeps = {}) {
   const schedule = deps.schedule ?? defaultSchedule
   const cancelTimer = deps.cancelTimer ?? defaultCancelTimer
 
-  const loaded = storage
-    ? loadState(storage)
-    : {
-        state: {
-          version: 1 as const,
-          showPinyin: true,
-          soundEnabled: true,
-          bankScope: 'tier1' as BankScope,
-          activePlay: 'orchard' as PlayKind,
-          stickerBag: emptyStickerBag(),
-          unlockedStickers: [] as StickerId[],
-          reviewIds: [] as string[],
-          orchard: null,
-          picto: null,
-          market: null,
-        },
-        message: '',
-      }
+  const loaded = storage ? loadState(storage) : { state: defaultPersistedState(), message: '' }
 
   const state = reactive({
     showPinyin: loaded.state.showPinyin,
@@ -97,6 +104,12 @@ export function createAppSession(deps: SessionDeps = {}) {
     orchard: loaded.state.orchard as OrchardSnapshot | null,
     picto: loaded.state.picto as PictoSnapshot | null,
     market: loaded.state.market as MarketSnapshot | null,
+    dino: loaded.state.dino as DinoSnapshot | null,
+    sand: loaded.state.sand as SandSnapshot | null,
+    fish: loaded.state.fish as FishSnapshot | null,
+    wheel: loaded.state.wheel as WheelSnapshot | null,
+    blocks: loaded.state.blocks as BlocksSnapshot | null,
+    trace: loaded.state.trace as TraceSnapshot | null,
     settingsOpen: false,
     albumOpen: false,
     resetConfirming: false,
@@ -150,6 +163,28 @@ export function createAppSession(deps: SessionDeps = {}) {
     refreshVoiceLabel()
   }
 
+  function cloneSimpleSnap<Q extends { targetId: string; optionIds: string[] }>(
+    snap: {
+      phase: 'play' | 'complete'
+      questions: Q[]
+      index: number
+      hintShown: boolean
+      stickerId?: StickerId
+    } | null,
+  ) {
+    if (!snap) return null
+    return {
+      phase: snap.phase,
+      questions: snap.questions.map((q) => ({
+        targetId: q.targetId,
+        optionIds: q.optionIds.slice(),
+      })) as Q[],
+      index: snap.index,
+      hintShown: snap.hintShown,
+      stickerId: snap.stickerId,
+    }
+  }
+
   function persist() {
     if (!storage) return
     const snapshot: PersistedState = {
@@ -161,18 +196,7 @@ export function createAppSession(deps: SessionDeps = {}) {
       stickerBag: { order: state.stickerBag.order.slice(), next: state.stickerBag.next },
       unlockedStickers: state.unlockedStickers.slice(),
       reviewIds: state.reviewIds.slice(),
-      orchard: state.orchard
-        ? {
-            phase: state.orchard.phase,
-            questions: state.orchard.questions.map((q) => ({
-              targetId: q.targetId,
-              optionIds: q.optionIds.slice(),
-            })),
-            index: state.orchard.index,
-            hintShown: state.orchard.hintShown,
-            stickerId: state.orchard.stickerId,
-          }
-        : null,
+      orchard: cloneSimpleSnap(state.orchard),
       picto: state.picto
         ? {
             phase: state.picto.phase,
@@ -198,10 +222,53 @@ export function createAppSession(deps: SessionDeps = {}) {
             stickerId: state.market.stickerId,
           }
         : null,
+      dino: cloneSimpleSnap(state.dino),
+      sand: cloneSimpleSnap(state.sand),
+      fish: cloneSimpleSnap(state.fish),
+      wheel: state.wheel
+        ? {
+            phase: state.wheel.phase,
+            questions: state.wheel.questions.map((q) => ({
+              targetId: q.targetId,
+              leftWheelIds: q.leftWheelIds.slice(),
+              rightWheelIds: q.rightWheelIds.slice(),
+              initialLeftIndex: q.initialLeftIndex,
+              initialRightIndex: q.initialRightIndex,
+            })),
+            index: state.wheel.index,
+            leftIndex: state.wheel.leftIndex,
+            rightIndex: state.wheel.rightIndex,
+            hintShown: state.wheel.hintShown,
+            stickerId: state.wheel.stickerId,
+          }
+        : null,
+      blocks: state.blocks
+        ? {
+            phase: state.blocks.phase,
+            questions: state.blocks.questions.map((q) => ({
+              compoundId: q.compoundId,
+              trayParts: q.trayParts.map((part) => ({ ...part })),
+            })),
+            index: state.blocks.index,
+            slots: [state.blocks.slots[0], state.blocks.slots[1]],
+            hintShown: state.blocks.hintShown,
+            stickerId: state.blocks.stickerId,
+          }
+        : null,
+      trace: state.trace
+        ? {
+            phase: state.trace.phase,
+            questions: state.trace.questions.map((q) => ({ traceId: q.traceId })),
+            index: state.trace.index,
+            completedStrokes: state.trace.completedStrokes,
+            stickerId: state.trace.stickerId,
+          }
+        : null,
     }
     state.storageMessage = saveState(storage, snapshot)
   }
 
+  // ===== Snapshot factories =====
   function createOrchardSnapshot(): OrchardSnapshot {
     return {
       phase: 'play',
@@ -243,6 +310,90 @@ export function createAppSession(deps: SessionDeps = {}) {
     }
   }
 
+  function createDinoSnapshot(): DinoSnapshot {
+    return {
+      phase: 'play',
+      questions: buildDinoRound({
+        scope: state.bankScope,
+        reviewIds: state.reviewIds,
+        count: ROUND_SIZE,
+        rng,
+      }),
+      index: 0,
+      hintShown: false,
+    }
+  }
+
+  function createSandSnapshot(): SandSnapshot {
+    return {
+      phase: 'play',
+      questions: buildSandRound({
+        scope: state.bankScope,
+        reviewIds: state.reviewIds,
+        count: ROUND_SIZE,
+        rng,
+      }),
+      index: 0,
+      hintShown: false,
+    }
+  }
+
+  function createFishSnapshot(): FishSnapshot {
+    return {
+      phase: 'play',
+      questions: buildFishRound({
+        scope: state.bankScope,
+        reviewIds: state.reviewIds,
+        count: ROUND_SIZE,
+        rng,
+      }),
+      index: 0,
+      hintShown: false,
+    }
+  }
+
+  function createWheelSnapshot(): WheelSnapshot {
+    const questions = buildWheelRound({
+      reviewIds: state.reviewIds,
+      count: ROUND_SIZE,
+      rng,
+    })
+    const first = questions[0]!
+    return {
+      phase: 'play',
+      questions,
+      index: 0,
+      leftIndex: first.initialLeftIndex,
+      rightIndex: first.initialRightIndex,
+      hintShown: false,
+    }
+  }
+
+  function createBlocksSnapshot(): BlocksSnapshot {
+    return {
+      phase: 'play',
+      questions: buildBlocksRound({
+        count: ROUND_SIZE,
+        rng,
+      }),
+      index: 0,
+      slots: [null, null],
+      hintShown: false,
+    }
+  }
+
+  function createTraceSnapshot(): TraceSnapshot {
+    return {
+      phase: 'play',
+      questions: buildTraceRound({
+        count: ROUND_SIZE,
+        rng,
+      }),
+      index: 0,
+      completedStrokes: 0,
+    }
+  }
+
   function ensurePlaySnapshot(play: PlayKind) {
     if (play === 'orchard' && !state.orchard) {
       state.orchard = createOrchardSnapshot()
@@ -253,102 +404,174 @@ export function createAppSession(deps: SessionDeps = {}) {
     } else if (play === 'market' && !state.market) {
       state.market = createMarketSnapshot()
       persist()
+    } else if (play === 'dino' && !state.dino) {
+      state.dino = createDinoSnapshot()
+      persist()
+    } else if (play === 'sand' && !state.sand) {
+      state.sand = createSandSnapshot()
+      persist()
+    } else if (play === 'fish' && !state.fish) {
+      state.fish = createFishSnapshot()
+      persist()
+    } else if (play === 'wheel' && !state.wheel) {
+      state.wheel = createWheelSnapshot()
+      persist()
+    } else if (play === 'blocks' && !state.blocks) {
+      state.blocks = createBlocksSnapshot()
+      persist()
+    } else if (play === 'trace' && !state.trace) {
+      state.trace = createTraceSnapshot()
+      persist()
     }
   }
 
   ensurePlaySnapshot(state.activePlay)
 
   // ===== Computed getters for active questions =====
-  const orchardQuestion = computed<OrchardQuestion | null>(() => {
-    const snap = state.orchard
-    if (!snap || snap.phase !== 'play') return null
-    return snap.questions[snap.index] ?? null
-  })
+  const orchardQuestion = computed<OrchardQuestion | null>(() =>
+    state.orchard?.phase === 'play' ? (state.orchard.questions[state.orchard.index] ?? null) : null,
+  )
+  const orchardTarget = computed<HanziEntry | null>(() =>
+    orchardQuestion.value ? (getHanziById(orchardQuestion.value.targetId) ?? null) : null,
+  )
 
-  const orchardTarget = computed<HanziEntry | null>(() => {
-    const q = orchardQuestion.value
-    return q ? (getHanziById(q.targetId) ?? null) : null
-  })
+  const pictoQuestion = computed<PictoQuestion | null>(() =>
+    state.picto?.phase === 'play' ? (state.picto.questions[state.picto.index] ?? null) : null,
+  )
+  const pictoTarget = computed<HanziEntry | null>(() =>
+    pictoQuestion.value ? (getHanziById(pictoQuestion.value.targetId) ?? null) : null,
+  )
 
-  const pictoQuestion = computed<PictoQuestion | null>(() => {
-    const snap = state.picto
-    if (!snap || snap.phase !== 'play') return null
-    return snap.questions[snap.index] ?? null
-  })
+  const marketQuestion = computed<MarketQuestion | null>(() =>
+    state.market?.phase === 'play' ? (state.market.questions[state.market.index] ?? null) : null,
+  )
+  const marketPhrase = computed<MarketPhrase | null>(() =>
+    marketQuestion.value ? (getMarketPhraseById(marketQuestion.value.phraseId) ?? null) : null,
+  )
 
-  const pictoTarget = computed<HanziEntry | null>(() => {
-    const q = pictoQuestion.value
-    return q ? (getHanziById(q.targetId) ?? null) : null
-  })
+  const dinoQuestion = computed<DinoQuestion | null>(() =>
+    state.dino?.phase === 'play' ? (state.dino.questions[state.dino.index] ?? null) : null,
+  )
+  const dinoTarget = computed<HanziEntry | null>(() =>
+    dinoQuestion.value ? (getHanziById(dinoQuestion.value.targetId) ?? null) : null,
+  )
 
-  const marketQuestion = computed<MarketQuestion | null>(() => {
-    const snap = state.market
-    if (!snap || snap.phase !== 'play') return null
-    return snap.questions[snap.index] ?? null
-  })
+  const sandQuestion = computed<SandQuestion | null>(() =>
+    state.sand?.phase === 'play' ? (state.sand.questions[state.sand.index] ?? null) : null,
+  )
+  const sandTarget = computed<HanziEntry | null>(() =>
+    sandQuestion.value ? (getHanziById(sandQuestion.value.targetId) ?? null) : null,
+  )
 
-  const marketPhrase = computed<MarketPhrase | null>(() => {
-    const q = marketQuestion.value
-    return q ? (getMarketPhraseById(q.phraseId) ?? null) : null
-  })
+  const fishQuestion = computed<FishQuestion | null>(() =>
+    state.fish?.phase === 'play' ? (state.fish.questions[state.fish.index] ?? null) : null,
+  )
+  const fishTarget = computed<HanziEntry | null>(() =>
+    fishQuestion.value ? (getHanziById(fishQuestion.value.targetId) ?? null) : null,
+  )
 
-  const currentPhase = computed<'play' | 'complete'>(() => {
-    if (state.activePlay === 'orchard') return state.orchard?.phase ?? 'play'
-    if (state.activePlay === 'picto') return state.picto?.phase ?? 'play'
-    return state.market?.phase ?? 'play'
-  })
+  const wheelQuestion = computed<WheelQuestion | null>(() =>
+    state.wheel?.phase === 'play' ? (state.wheel.questions[state.wheel.index] ?? null) : null,
+  )
+  const wheelTarget = computed<WheelTarget | null>(() =>
+    wheelQuestion.value ? (getWheelTargetById(wheelQuestion.value.targetId) ?? null) : null,
+  )
 
-  const currentStickerId = computed<StickerId | undefined>(() => {
-    if (state.activePlay === 'orchard') return state.orchard?.stickerId
-    if (state.activePlay === 'picto') return state.picto?.stickerId
-    return state.market?.stickerId
-  })
+  const blocksQuestion = computed<BlocksQuestion | null>(() =>
+    state.blocks?.phase === 'play' ? (state.blocks.questions[state.blocks.index] ?? null) : null,
+  )
+  const blocksCompound = computed<CompoundEntry | null>(() =>
+    blocksQuestion.value ? (getCompoundById(blocksQuestion.value.compoundId) ?? null) : null,
+  )
+
+  const traceQuestion = computed<TraceQuestion | null>(() =>
+    state.trace?.phase === 'play' ? (state.trace.questions[state.trace.index] ?? null) : null,
+  )
+  const traceEntry = computed<TraceEntry | null>(() =>
+    traceQuestion.value ? (getTraceById(traceQuestion.value.traceId) ?? null) : null,
+  )
+
+  function activeSnapshot() {
+    if (state.activePlay === 'orchard') return state.orchard
+    if (state.activePlay === 'picto') return state.picto
+    if (state.activePlay === 'market') return state.market
+    if (state.activePlay === 'dino') return state.dino
+    if (state.activePlay === 'sand') return state.sand
+    if (state.activePlay === 'fish') return state.fish
+    if (state.activePlay === 'wheel') return state.wheel
+    if (state.activePlay === 'blocks') return state.blocks
+    return state.trace
+  }
+
+  const currentPhase = computed<'play' | 'complete'>(() => activeSnapshot()?.phase ?? 'play')
+  const currentStickerId = computed<StickerId | undefined>(() => activeSnapshot()?.stickerId)
 
   // ===== Speech helpers =====
   function speakCurrentPrompt(force = false) {
     if (state.settingsOpen || state.albumOpen) return
     if (force) unlockAudio()
     let spoke = false
-    if (state.activePlay === 'orchard') {
-      const target = orchardTarget.value
-      if (target) {
-        spoke = speech.speak(`请摘下，${target.spokenCue}`, {
-          audioKey: `cue_${target.id}`,
-          force,
-        })
-      }
-    } else if (state.activePlay === 'picto') {
-      const target = pictoTarget.value
-      if (target) {
-        spoke = speech.speak(`${target.spokenCue}`, {
-          audioKey: `picto_${target.id}`,
-          force,
-        })
-      }
-    } else if (state.activePlay === 'market') {
-      const phrase = marketPhrase.value
-      if (phrase) {
-        spoke = speech.speak(phrase.spokenTask, {
-          audioKey: `market_${phrase.id}`,
-          force,
-        })
-      }
+    if (state.activePlay === 'orchard' && orchardTarget.value) {
+      spoke = speech.speak(`请摘下，${orchardTarget.value.spokenCue}`, {
+        audioKey: `cue_${orchardTarget.value.id}`,
+        force,
+      })
+    } else if (state.activePlay === 'dino' && dinoTarget.value) {
+      spoke = speech.speak(`小恐龙想吃，${dinoTarget.value.spokenCue}`, {
+        audioKey: `cue_${dinoTarget.value.id}`,
+        force,
+      })
+    } else if (state.activePlay === 'sand' && sandTarget.value) {
+      spoke = speech.speak(`快挖出，${sandTarget.value.spokenCue}`, {
+        audioKey: `cue_${sandTarget.value.id}`,
+        force,
+      })
+    } else if (state.activePlay === 'fish' && fishTarget.value) {
+      spoke = speech.speak(`小猫想钓，${fishTarget.value.spokenCue}`, {
+        audioKey: `cue_${fishTarget.value.id}`,
+        force,
+      })
+    } else if (state.activePlay === 'wheel' && wheelTarget.value) {
+      spoke = speech.speak(wheelTarget.value.spokenTask, {
+        audioKey: `wheel_${wheelTarget.value.id}`,
+        force,
+      })
+    } else if (state.activePlay === 'blocks' && blocksCompound.value) {
+      spoke = speech.speak(blocksCompound.value.story, {
+        audioKey: `blocks_${blocksCompound.value.id}`,
+        force,
+      })
+    } else if (state.activePlay === 'trace' && traceEntry.value) {
+      spoke = speech.speak(`跟着萤火虫画一画，${traceEntry.value.spokenCue}`, {
+        audioKey: `trace_${traceEntry.value.id}`,
+        force,
+      })
+    } else if (state.activePlay === 'picto' && pictoTarget.value) {
+      spoke = speech.speak(`${pictoTarget.value.spokenCue}`, {
+        audioKey: `picto_${pictoTarget.value.id}`,
+        force,
+      })
+    } else if (state.activePlay === 'market' && marketPhrase.value) {
+      spoke = speech.speak(marketPhrase.value.spokenTask, {
+        audioKey: `market_${marketPhrase.value.id}`,
+        force,
+      })
     }
     if (spoke && force) state.promptHeard = true
   }
 
   function testAudio() {
     unlockAudio()
-    sound.play('correct')
     speech.speak('你好呀，欢迎来到一起认！', { force: true, rate: 0.92 })
+    sound.play('correct')
   }
 
   function speakSticker(id: StickerId) {
     unlockAudio()
     const meta = STICKER_META[id]
     if (!meta) return
-    sound.play('pop')
     speech.speak(`${meta.char}，${meta.name}`, { audioKey: `sticker_${id}`, force: true })
+    sound.play('pop')
   }
 
   function awardSticker(): StickerId {
@@ -357,34 +580,26 @@ export function createAppSession(deps: SessionDeps = {}) {
     if (!state.unlockedStickers.includes(dealt.id)) {
       state.unlockedStickers = [...state.unlockedStickers, dealt.id]
     }
-    sound.play('complete')
     const meta = STICKER_META[dealt.id]
     if (meta) {
       speech.speak(`太棒啦！送你${meta.name}贴纸！`, { rate: 0.94 })
     }
+    sound.play('complete')
     return dealt.id
   }
 
-  // ===== Play 1: 🍎 听音摘果子 =====
-  function toggleOrchardHint() {
+  // ===== Shared single-character choice handler for orchard / dino / sand / fish =====
+  function handleSimpleHanziPick(options: {
+    play: 'orchard' | 'dino' | 'sand' | 'fish'
+    snap: OrchardSnapshot | DinoSnapshot | SandSnapshot | FishSnapshot | null
+    target: HanziEntry | null
+    hanziId: string
+    winPrefix: string
+    wrongSuffix: string
+  }) {
     unlockAudio()
-    const snap = state.orchard
-    if (!snap || snap.phase !== 'play' || state.busy) return
-    sound.play('pop')
-    snap.hintShown = !snap.hintShown
-    persist()
-    if (snap.hintShown && orchardTarget.value) {
-      state.promptHeard = true
-      speech.speak(orchardTarget.value.spokenCue, { force: true })
-    }
-  }
-
-  function pickOrchardFruit(hanziId: string) {
-    unlockAudio()
-    const snap = state.orchard
-    const q = orchardQuestion.value
-    const target = orchardTarget.value
-    if (!snap || !q || !target || state.busy) return
+    const { play, snap, target, hanziId, winPrefix, wrongSuffix } = options
+    if (!snap || snap.phase !== 'play' || !target || state.busy) return
     const picked = getHanziById(hanziId)
     if (!picked) return
 
@@ -400,41 +615,39 @@ export function createAppSession(deps: SessionDeps = {}) {
         note: `${target.char} · ${target.word}`,
         wrongSlots: [],
       }
-      // 先同步触发语音（保留 iOS 用户手势最高优先级），再播轻木琴音；简短夸奖确保在 1450ms 切题前说完
-      speech.speak(`对啦！${target.char}，${target.word}！`, { rate: 0.96 })
+      speech.speak(`${winPrefix}${target.char}，${target.word}！`, { rate: 0.96 })
       sound.play('correct')
       persist()
 
       pendingTimer = schedule(() => {
         pendingTimer = 0
-        if (!state.orchard || state.orchard.phase !== 'play') {
+        if (!snap || snap.phase !== 'play') {
           clearFeedback()
           return
         }
-        if (state.orchard.index + 1 >= state.orchard.questions.length) {
-          state.orchard.phase = 'complete'
-          state.orchard.stickerId = awardSticker()
+        if (snap.index + 1 >= snap.questions.length) {
+          snap.phase = 'complete'
+          snap.stickerId = awardSticker()
           clearFeedback()
           persist()
           return
         }
-        state.orchard.index += 1
-        state.orchard.hintShown = false
+        snap.index += 1
+        snap.hintShown = false
         state.promptHeard = false
         clearFeedback()
         persist()
-        if (state.activePlay === 'orchard') speakCurrentPrompt(false)
+        if (state.activePlay === play) speakCurrentPrompt(false)
       }, 1450)
       return
     }
 
-    // 答错：简短温和读出她点到的字，不跳题不扣分
     state.busy = true
     state.reviewIds = recordWrongHanzi(state.reviewIds, target.id)
     state.feedback = {
       mood: 'wrong',
       pickedId: hanziId,
-      note: `这是「${picked.char}」(${picked.word})，再找找哦`,
+      note: `这是「${picked.char}」(${picked.word})${wrongSuffix}`,
       wrongSlots: [],
     }
     speech.speak(`这是${picked.char}，${picked.word}`, { rate: 0.92 })
@@ -447,7 +660,447 @@ export function createAppSession(deps: SessionDeps = {}) {
     }, 1050)
   }
 
-  // ===== Play 2: 🖼️ 象形魔术窗 =====
+  function toggleSimpleHint(
+    snap: OrchardSnapshot | DinoSnapshot | SandSnapshot | FishSnapshot | null,
+    target: HanziEntry | null,
+  ) {
+    unlockAudio()
+    if (!snap || snap.phase !== 'play' || state.busy) return
+    sound.play('pop')
+    snap.hintShown = !snap.hintShown
+    persist()
+    if (snap.hintShown && target) {
+      state.promptHeard = true
+      speech.speak(target.spokenCue, { force: true })
+    }
+  }
+
+  // ===== Play 1: 🍎 摘果子 =====
+  function toggleOrchardHint() {
+    toggleSimpleHint(state.orchard, orchardTarget.value)
+  }
+  function pickOrchardFruit(hanziId: string) {
+    handleSimpleHanziPick({
+      play: 'orchard',
+      snap: state.orchard,
+      target: orchardTarget.value,
+      hanziId,
+      winPrefix: '对啦！',
+      wrongSuffix: '，再找找哦',
+    })
+  }
+
+  // ===== Play 2: 🦖 喂恐龙 =====
+  function toggleDinoHint() {
+    toggleSimpleHint(state.dino, dinoTarget.value)
+  }
+  function grabDinoCookie() {
+    unlockAudio()
+    sound.play('tap')
+  }
+  function pickDinoCookie(hanziId: string) {
+    handleSimpleHanziPick({
+      play: 'dino',
+      snap: state.dino,
+      target: dinoTarget.value,
+      hanziId,
+      winPrefix: '真香！',
+      wrongSuffix: '，恐龙吐出来啦',
+    })
+  }
+
+  // ===== Play 3: 🧽 挖沙宝 =====
+  function toggleSandHint() {
+    toggleSimpleHint(state.sand, sandTarget.value)
+  }
+  function brushSand() {
+    unlockAudio()
+    sound.play('tap')
+  }
+  function uncoverSandTile(hanziId: string) {
+    unlockAudio()
+    sound.play('pop')
+    const entry = getHanziById(hanziId)
+    if (entry && state.sand?.phase === 'play' && !state.busy) {
+      // 挖出来时只播放清脆木琴声，不剧透读音，等孩子辨认后点选
+    }
+  }
+  function pickSandTile(hanziId: string) {
+    handleSimpleHanziPick({
+      play: 'sand',
+      snap: state.sand,
+      target: sandTarget.value,
+      hanziId,
+      winPrefix: '挖到啦！',
+      wrongSuffix: '，再挖挖别的沙堆',
+    })
+  }
+
+  // ===== Play 4: 🎣 钓字鱼 =====
+  function toggleFishHint() {
+    toggleSimpleHint(state.fish, fishTarget.value)
+  }
+  function hookFish() {
+    unlockAudio()
+    sound.play('pop')
+  }
+  function pickFish(hanziId: string) {
+    handleSimpleHanziPick({
+      play: 'fish',
+      snap: state.fish,
+      target: fishTarget.value,
+      hanziId,
+      winPrefix: '钓到啦！',
+      wrongSuffix: '，小鱼游回去啦',
+    })
+  }
+
+  // ===== Play 5: 🎡 拼词机 =====
+  function toggleWheelHint() {
+    unlockAudio()
+    const snap = state.wheel
+    if (!snap || snap.phase !== 'play' || state.busy) return
+    sound.play('pop')
+    snap.hintShown = !snap.hintShown
+    persist()
+    if (snap.hintShown && wheelTarget.value) {
+      state.promptHeard = true
+      speech.speak(wheelTarget.value.spokenTask, { force: true })
+    }
+  }
+
+  function stepWheelLeft(delta: -1 | 1) {
+    unlockAudio()
+    const snap = state.wheel
+    const q = wheelQuestion.value
+    if (!snap || !q || state.busy) return
+    snap.leftIndex = wrapWheelIndex(snap.leftIndex + delta, q.leftWheelIds.length)
+    sound.play('tap')
+    persist()
+  }
+
+  function stepWheelRight(delta: -1 | 1) {
+    unlockAudio()
+    const snap = state.wheel
+    const q = wheelQuestion.value
+    if (!snap || !q || state.busy) return
+    snap.rightIndex = wrapWheelIndex(snap.rightIndex + delta, q.rightWheelIds.length)
+    sound.play('tap')
+    persist()
+  }
+
+  function pullWheelLever() {
+    unlockAudio()
+    const snap = state.wheel
+    const q = wheelQuestion.value
+    const target = wheelTarget.value
+    if (!snap || !q || !target || state.busy) return
+
+    clearPendingTimer()
+    state.promptHeard = true
+    const currentLeftId = q.leftWheelIds[snap.leftIndex] ?? ''
+    const currentRightId = q.rightWheelIds[snap.rightIndex] ?? ''
+
+    if (currentLeftId === target.leftId && currentRightId === target.rightId) {
+      state.busy = true
+      state.reviewIds = clearMasteredHanzi(
+        clearMasteredHanzi(state.reviewIds, target.leftId),
+        target.rightId,
+      )
+      state.feedback = {
+        mood: 'correct',
+        pickedId: target.id,
+        note: `${target.phrase}！`,
+        wrongSlots: [],
+      }
+      speech.speak(`对啦！${target.phrase}！`, { rate: 0.96 })
+      sound.play('correct')
+      persist()
+
+      pendingTimer = schedule(() => {
+        pendingTimer = 0
+        if (!state.wheel || state.wheel.phase !== 'play') {
+          clearFeedback()
+          return
+        }
+        if (state.wheel.index + 1 >= state.wheel.questions.length) {
+          state.wheel.phase = 'complete'
+          state.wheel.stickerId = awardSticker()
+          clearFeedback()
+          persist()
+          return
+        }
+        state.wheel.index += 1
+        const nextQ = state.wheel.questions[state.wheel.index]!
+        state.wheel.leftIndex = nextQ.initialLeftIndex
+        state.wheel.rightIndex = nextQ.initialRightIndex
+        state.wheel.hintShown = false
+        state.promptHeard = false
+        clearFeedback()
+        persist()
+        if (state.activePlay === 'wheel') speakCurrentPrompt(false)
+      }, 1450)
+      return
+    }
+
+    state.busy = true
+    const wrongSlots: number[] = []
+    if (currentLeftId !== target.leftId) {
+      wrongSlots.push(0)
+      state.reviewIds = recordWrongHanzi(state.reviewIds, target.leftId)
+    }
+    if (currentRightId !== target.rightId) {
+      wrongSlots.push(1)
+      state.reviewIds = recordWrongHanzi(state.reviewIds, target.rightId)
+    }
+    const leftEntry = getHanziById(currentLeftId)
+    const rightEntry = getHanziById(currentRightId)
+    const dialed = `${leftEntry?.char ?? ''}${rightEntry?.char ?? ''}`
+    state.feedback = {
+      mood: 'wrong',
+      pickedId: dialed,
+      note: `现在是「${dialed}」，再转转滚筒找「${target.phrase}」`,
+      wrongSlots,
+    }
+    speech.speak(`这是${dialed}，再转转找${target.phrase}`, { rate: 0.92 })
+    sound.play('wrong')
+    persist()
+
+    pendingTimer = schedule(() => {
+      pendingTimer = 0
+      clearFeedback()
+    }, 1050)
+  }
+
+  // ===== Play 6: 🧩 拼积木 =====
+  function toggleBlocksHint() {
+    unlockAudio()
+    const snap = state.blocks
+    if (!snap || snap.phase !== 'play' || state.busy) return
+    sound.play('pop')
+    snap.hintShown = !snap.hintShown
+    persist()
+    if (snap.hintShown && blocksCompound.value) {
+      state.promptHeard = true
+      speech.speak(blocksCompound.value.story, { force: true })
+    }
+  }
+
+  function placeBlockPart(slotIndex: 0 | 1, partId: string) {
+    unlockAudio()
+    const snap = state.blocks
+    const q = blocksQuestion.value
+    if (!snap || !q || state.busy) return
+    if (!q.trayParts.some((p) => p.id === partId)) return
+    const otherIdx = slotIndex === 0 ? 1 : 0
+    if (snap.slots[otherIdx] === partId) {
+      snap.slots[otherIdx] = null
+    }
+    snap.slots[slotIndex] = partId
+    sound.play('hop')
+    persist()
+  }
+
+  function tapTrayPart(partId: string) {
+    unlockAudio()
+    const snap = state.blocks
+    const q = blocksQuestion.value
+    if (!snap || !q || state.busy) return
+    if (!q.trayParts.some((p) => p.id === partId)) return
+
+    const existingIdx = snap.slots.indexOf(partId)
+    if (existingIdx !== -1) {
+      snap.slots[existingIdx] = null
+      sound.play('tap')
+      persist()
+      return
+    }
+
+    const emptyIdx = snap.slots.indexOf(null)
+    if (emptyIdx !== -1) {
+      snap.slots[emptyIdx] = partId
+      sound.play('hop')
+    } else {
+      snap.slots[1] = partId
+      sound.play('hop')
+    }
+    persist()
+  }
+
+  function removeBlockSlot(slotIndex: 0 | 1) {
+    unlockAudio()
+    const snap = state.blocks
+    if (!snap || snap.phase !== 'play' || state.busy) return
+    if (!snap.slots[slotIndex]) return
+    snap.slots[slotIndex] = null
+    sound.play('tap')
+    persist()
+  }
+
+  function submitBlocks() {
+    unlockAudio()
+    const snap = state.blocks
+    const q = blocksQuestion.value
+    const compound = blocksCompound.value
+    if (!snap || !q || !compound || state.busy) return
+    if (!snap.slots[0] || !snap.slots[1]) return
+
+    clearPendingTimer()
+    state.promptHeard = true
+    const partMap = new Map<string, RadicalPart>(q.trayParts.map((p) => [p.id, p]))
+    const placed: [RadicalPart | null, RadicalPart | null] = [
+      partMap.get(snap.slots[0]) ?? null,
+      partMap.get(snap.slots[1]) ?? null,
+    ]
+    const result = evaluateBlockSlots(compound, placed)
+
+    if (result.ok) {
+      state.busy = true
+      state.feedback = {
+        mood: 'correct',
+        pickedId: compound.id,
+        note: `${compound.char} · ${compound.word}`,
+        wrongSlots: [],
+      }
+      speech.speak(`拼好啦！${compound.char}，${compound.word}！`, { rate: 0.96 })
+      sound.play('correct')
+      persist()
+
+      pendingTimer = schedule(() => {
+        pendingTimer = 0
+        if (!state.blocks || state.blocks.phase !== 'play') {
+          clearFeedback()
+          return
+        }
+        if (state.blocks.index + 1 >= state.blocks.questions.length) {
+          state.blocks.phase = 'complete'
+          state.blocks.stickerId = awardSticker()
+          clearFeedback()
+          persist()
+          return
+        }
+        state.blocks.index += 1
+        state.blocks.slots = [null, null]
+        state.blocks.hintShown = false
+        state.promptHeard = false
+        clearFeedback()
+        persist()
+        if (state.activePlay === 'blocks') speakCurrentPrompt(false)
+      }, 1500)
+      return
+    }
+
+    state.busy = true
+    const firstWrongPart = result.wrongSlots[0] !== undefined ? placed[result.wrongSlots[0]!] : null
+    const note = result.swapped
+      ? `积木换个位置试试：先「${compound.parts[0].glyph}」再「${compound.parts[1].glyph}」`
+      : firstWrongPart
+        ? `「${firstWrongPart.glyph}」(${firstWrongPart.meaning})放错啦，再挑一块`
+        : '再试着拼一拼哦'
+    const spoken = result.swapped
+      ? '两块都找对啦，换一下位置试试！'
+      : firstWrongPart
+        ? `这块是${firstWrongPart.meaning}，再换一块试试`
+        : '再试试看哦'
+
+    state.feedback = {
+      mood: 'wrong',
+      pickedId: firstWrongPart?.id ?? null,
+      note,
+      wrongSlots: result.wrongSlots,
+    }
+    speech.speak(spoken, { rate: 0.92 })
+    sound.play('wrong')
+    persist()
+
+    pendingTimer = schedule(() => {
+      pendingTimer = 0
+      if (state.blocks && state.blocks.phase === 'play') {
+        state.blocks.slots = [result.keptSlots[0]?.id ?? null, result.keptSlots[1]?.id ?? null]
+        persist()
+      }
+      clearFeedback()
+    }, 1050)
+  }
+
+  // ===== Play 7: 🪄 萤火虫 =====
+  function completeTraceStroke(strokeIndex: number) {
+    unlockAudio()
+    const snap = state.trace
+    const entry = traceEntry.value
+    if (!snap || snap.phase !== 'play' || !entry || state.busy) return
+    if (strokeIndex !== snap.completedStrokes) return
+
+    clearPendingTimer()
+    state.promptHeard = true
+    const nextCount = snap.completedStrokes + 1
+
+    if (nextCount < entry.strokes.length) {
+      snap.completedStrokes = nextCount
+      sound.play(nextCount % 2 === 1 ? 'hop' : 'pop')
+      state.feedback = {
+        mood: 'idle',
+        pickedId: null,
+        note: `真棒！还剩 ${entry.strokes.length - nextCount} 笔`,
+        wrongSlots: [],
+      }
+      persist()
+      return
+    }
+
+    // 全部笔画画完！
+    snap.completedStrokes = entry.strokes.length
+    state.busy = true
+    state.feedback = {
+      mood: 'correct',
+      pickedId: entry.id,
+      note: `写好啦！${entry.char} · ${entry.word}`,
+      wrongSlots: [],
+    }
+    speech.speak(`写好啦！${entry.char}，${entry.word}！`, { rate: 0.96 })
+    sound.play('correct')
+    persist()
+
+    pendingTimer = schedule(() => {
+      pendingTimer = 0
+      if (!state.trace || state.trace.phase !== 'play') {
+        clearFeedback()
+        return
+      }
+      if (state.trace.index + 1 >= state.trace.questions.length) {
+        state.trace.phase = 'complete'
+        state.trace.stickerId = awardSticker()
+        clearFeedback()
+        persist()
+        return
+      }
+      state.trace.index += 1
+      state.trace.completedStrokes = 0
+      state.promptHeard = false
+      clearFeedback()
+      persist()
+      if (state.activePlay === 'trace') speakCurrentPrompt(false)
+    }, 1500)
+  }
+
+  function retryTraceStroke() {
+    unlockAudio()
+    if (state.busy) return
+    sound.play('tap')
+    state.feedback = {
+      mood: 'wrong',
+      pickedId: null,
+      note: '顺着小萤火虫发光的方向再画一次哦',
+      wrongSlots: [],
+    }
+    clearPendingTimer()
+    pendingTimer = schedule(() => {
+      pendingTimer = 0
+      if (state.feedback.mood === 'wrong') clearFeedback()
+    }, 900)
+  }
+
+  // ===== Play 8: 🖼️ 魔术窗 =====
   function togglePictoMorph() {
     unlockAudio()
     const snap = state.picto
@@ -502,6 +1155,7 @@ export function createAppSession(deps: SessionDeps = {}) {
         }
         state.picto.index += 1
         state.picto.morphShown = false
+        state.promptHeard = false
         clearFeedback()
         persist()
         if (state.activePlay === 'picto') speakCurrentPrompt(false)
@@ -527,7 +1181,7 @@ export function createAppSession(deps: SessionDeps = {}) {
     }, 1050)
   }
 
-  // ===== Play 3: 🧺 小熊逛超市 =====
+  // ===== Play 9: 🧺 逛超市 =====
   function toggleMarketHint() {
     unlockAudio()
     const snap = state.market
@@ -620,6 +1274,7 @@ export function createAppSession(deps: SessionDeps = {}) {
         state.market.index += 1
         state.market.basket = [null, null]
         state.market.hintShown = false
+        state.promptHeard = false
         clearFeedback()
         persist()
         if (state.activePlay === 'market') speakCurrentPrompt(false)
@@ -627,7 +1282,6 @@ export function createAppSession(deps: SessionDeps = {}) {
       return
     }
 
-    // 答错：放对的那格保留在篮中，放错的那格轻晃读出后退回货架
     state.busy = true
     const firstTarget = getHanziById(phrase.hanziIds[0])
     const secondTarget = getHanziById(phrase.hanziIds[1])
@@ -677,6 +1331,7 @@ export function createAppSession(deps: SessionDeps = {}) {
     clearFeedback()
     sound.play('tap')
     state.activePlay = next
+    state.promptHeard = false
     ensurePlaySnapshot(next)
     persist()
     if (currentPhase.value === 'play') {
@@ -691,13 +1346,16 @@ export function createAppSession(deps: SessionDeps = {}) {
     clearPendingTimer()
     clearFeedback()
     sound.play('tap')
-    if (state.activePlay === 'orchard') {
-      state.orchard = createOrchardSnapshot()
-    } else if (state.activePlay === 'picto') {
-      state.picto = createPictoSnapshot()
-    } else {
-      state.market = createMarketSnapshot()
-    }
+    state.promptHeard = false
+    if (state.activePlay === 'orchard') state.orchard = createOrchardSnapshot()
+    else if (state.activePlay === 'picto') state.picto = createPictoSnapshot()
+    else if (state.activePlay === 'market') state.market = createMarketSnapshot()
+    else if (state.activePlay === 'dino') state.dino = createDinoSnapshot()
+    else if (state.activePlay === 'sand') state.sand = createSandSnapshot()
+    else if (state.activePlay === 'fish') state.fish = createFishSnapshot()
+    else if (state.activePlay === 'wheel') state.wheel = createWheelSnapshot()
+    else if (state.activePlay === 'blocks') state.blocks = createBlocksSnapshot()
+    else state.trace = createTraceSnapshot()
     persist()
     speakCurrentPrompt(false)
   }
@@ -789,6 +1447,12 @@ export function createAppSession(deps: SessionDeps = {}) {
     state.orchard = createOrchardSnapshot()
     state.picto = null
     state.market = null
+    state.dino = null
+    state.sand = null
+    state.fish = null
+    state.wheel = null
+    state.blocks = null
+    state.trace = null
     state.resetConfirming = false
     state.settingsOpen = false
     state.albumOpen = false
@@ -821,24 +1485,74 @@ export function createAppSession(deps: SessionDeps = {}) {
     }
     if (event.key === 'h' || event.key === 'H') {
       if (state.activePlay === 'orchard') toggleOrchardHint()
+      else if (state.activePlay === 'dino') toggleDinoHint()
+      else if (state.activePlay === 'sand') toggleSandHint()
+      else if (state.activePlay === 'fish') toggleFishHint()
+      else if (state.activePlay === 'wheel') toggleWheelHint()
+      else if (state.activePlay === 'blocks') toggleBlocksHint()
       else if (state.activePlay === 'picto') togglePictoMorph()
-      else toggleMarketHint()
+      else if (state.activePlay === 'market') toggleMarketHint()
       return
     }
+
+    const idx = Number(event.key) - 1
     if (state.activePlay === 'orchard') {
-      const idx = Number(event.key) - 1
       const opt = orchardQuestion.value?.optionIds[idx]
-      if (Number.isInteger(idx) && idx >= 0 && idx < 4 && opt) {
-        pickOrchardFruit(opt)
-      }
+      if (Number.isInteger(idx) && idx >= 0 && idx < 4 && opt) pickOrchardFruit(opt)
+      return
+    }
+    if (state.activePlay === 'dino') {
+      const opt = dinoQuestion.value?.optionIds[idx]
+      if (Number.isInteger(idx) && idx >= 0 && idx < 4 && opt) pickDinoCookie(opt)
+      return
+    }
+    if (state.activePlay === 'sand') {
+      const opt = sandQuestion.value?.optionIds[idx]
+      if (Number.isInteger(idx) && idx >= 0 && idx < 4 && opt) pickSandTile(opt)
+      return
+    }
+    if (state.activePlay === 'fish') {
+      const opt = fishQuestion.value?.optionIds[idx]
+      if (Number.isInteger(idx) && idx >= 0 && idx < 4 && opt) pickFish(opt)
       return
     }
     if (state.activePlay === 'picto') {
-      const idx = Number(event.key) - 1
       const opt = pictoQuestion.value?.optionIds[idx]
-      if (Number.isInteger(idx) && idx >= 0 && idx < 4 && opt) {
-        pickPictoCard(opt)
+      if (Number.isInteger(idx) && idx >= 0 && idx < 4 && opt) pickPictoCard(opt)
+      return
+    }
+    if (state.activePlay === 'wheel') {
+      if (event.key === 'ArrowUp' || event.key === 'w' || event.key === 'W') {
+        event.preventDefault()
+        stepWheelLeft(-1)
+      } else if (event.key === 'ArrowDown' || event.key === 's' || event.key === 'S') {
+        event.preventDefault()
+        stepWheelLeft(1)
+      } else if (event.key === 'ArrowLeft') {
+        event.preventDefault()
+        stepWheelRight(-1)
+      } else if (event.key === 'ArrowRight') {
+        event.preventDefault()
+        stepWheelRight(1)
+      } else if (event.key === 'Enter') {
+        event.preventDefault()
+        pullWheelLever()
       }
+      return
+    }
+    if (state.activePlay === 'blocks') {
+      if (event.key === 'Enter') {
+        event.preventDefault()
+        submitBlocks()
+        return
+      }
+      if (event.key === 'Backspace' && state.blocks) {
+        if (state.blocks.slots[1]) removeBlockSlot(1)
+        else if (state.blocks.slots[0]) removeBlockSlot(0)
+        return
+      }
+      const part = blocksQuestion.value?.trayParts[idx]
+      if (Number.isInteger(idx) && idx >= 0 && idx < 4 && part) tapTrayPart(part.id)
       return
     }
     if (state.activePlay === 'market') {
@@ -852,11 +1566,8 @@ export function createAppSession(deps: SessionDeps = {}) {
         else if (state.market.basket[0]) removeBasketSlot(0)
         return
       }
-      const idx = Number(event.key) - 1
       const shelfId = marketQuestion.value?.shelfIds[idx]
-      if (Number.isInteger(idx) && idx >= 0 && idx < 6 && shelfId) {
-        tapShelfTile(shelfId)
-      }
+      if (Number.isInteger(idx) && idx >= 0 && idx < 6 && shelfId) tapShelfTile(shelfId)
     }
   }
 
@@ -873,6 +1584,18 @@ export function createAppSession(deps: SessionDeps = {}) {
     pictoTarget,
     marketQuestion,
     marketPhrase,
+    dinoQuestion,
+    dinoTarget,
+    sandQuestion,
+    sandTarget,
+    fishQuestion,
+    fishTarget,
+    wheelQuestion,
+    wheelTarget,
+    blocksQuestion,
+    blocksCompound,
+    traceQuestion,
+    traceEntry,
     currentPhase,
     currentStickerId,
     unlockAudio,
@@ -881,6 +1604,27 @@ export function createAppSession(deps: SessionDeps = {}) {
     speakSticker,
     toggleOrchardHint,
     pickOrchardFruit,
+    toggleDinoHint,
+    grabDinoCookie,
+    pickDinoCookie,
+    toggleSandHint,
+    brushSand,
+    uncoverSandTile,
+    pickSandTile,
+    toggleFishHint,
+    hookFish,
+    pickFish,
+    toggleWheelHint,
+    stepWheelLeft,
+    stepWheelRight,
+    pullWheelLever,
+    toggleBlocksHint,
+    placeBlockPart,
+    tapTrayPart,
+    removeBlockSlot,
+    submitBlocks,
+    completeTraceStroke,
+    retryTraceStroke,
     togglePictoMorph,
     pickPictoCard,
     toggleMarketHint,
