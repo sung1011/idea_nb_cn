@@ -7,6 +7,7 @@ import type { InstallKind } from '../logic/installPrompt'
 defineProps<{
   showPinyin: boolean
   soundEnabled: boolean
+  voiceLabel?: string
   bankScope: BankScope
   storageMessage: string
   resetConfirming: boolean
@@ -24,6 +25,7 @@ const emit = defineEmits<{
   close: []
   pinyin: [enabled: boolean]
   sound: [enabled: boolean]
+  testAudio: []
   scope: [scope: BankScope]
   resetAsk: []
   resetCancel: []
@@ -104,6 +106,10 @@ const emit = defineEmits<{
           静音
         </button>
       </div>
+      <button type="button" class="chip" data-test-audio @click="emit('testAudio')">
+        🔊 测试声音与朗读
+      </button>
+      <p v-if="voiceLabel" class="hint">当前朗读语音：{{ voiceLabel }}（手机端如无声请检查侧边静音键）</p>
 
       <p class="label">当前版本 {{ buildVersion }}</p>
       <p v-if="pending.length === 0" class="locked">已是最新</p>

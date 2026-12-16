@@ -16,23 +16,117 @@ import {
   STICKER_POOL_SIZE,
 } from './stickerPool'
 
+function createFakeSynth(options?: {
+  busy?: boolean
+  paused?: boolean
+  voices?: { lang: string; name: string; localService?: boolean }[]
+}) {
+  const spoken: SpeakUtterance[] = []
+  let busy = options?.busy ?? false
+  let paused = options?.paused ?? false
+  const cancel = vi.fn(() => {
+    busy = false
+  })
+  const resume = vi.fn(() => {
+    paused = false
+  })
+  const synth: SpeakSynth = {
+    getVoices: () =>
+      options?.voices ?? [
+        { lang: 'zh-CN', name: 'Google 普通话', localService: false },
+        { lang: 'zh-CN', name: 'Tingting', localService: true },
+      ],
+    isBusy: () => busy,
+    isPaused: () => paused,
+    resume,
+    cancel,
+    speak: (u) => {
+      spoken.push(u)
+    },
+  }
+  return {
+    synth,
+    spoken,
+    cancel,
+    resume,
+    setBusy: (v: boolean) => {
+      busy = v
+    },
+  }
+}
+
 describe('speechEngine', () => {
-  it('picks local zh-CN natural voice over generic voices', () => {
+  it('strictly prefers local zh-CN natural voice over remote network voices', () => {
     const picked = pickZhVoice([
       { lang: 'en-US', name: 'Samantha', localService: true },
+      { lang: 'zh-CN', name: 'Google 普通话', localService: false },
       { lang: 'zh-TW', name: 'Meijia', localService: true },
       { lang: 'zh-CN', name: 'Tingting', localService: true },
     ])
     expect(picked?.name).toBe('Tingting')
   })
 
+  it('does NOT call cancel when idle, and delays speak after cancel when busy to avoid browser swallowing', () => {
+    const fake = createFakeSynth({ busy: false })
+    const timers: { fn: () => void; ms: number }[] = []
+    const engine = createSpeechEngine({
+      isEnabled: () => true,
+      synth: fake.synth,
+      clipPlayer: null,
+      schedule: (fn, ms) => {
+        timers.push({ fn, ms })
+        return timers.length
+      },
+      cancelTimer: vi.fn(),
+    })
+
+    // 空闲时同步直接 speak，不调用 cancel
+    engine.speak('太阳的，日')
+    expect(fake.cancel).not.toHaveBeenCalled()
+    expect(fake.spoken).toHaveLength(1)
+    expect(fake.spoken[0]!.pitch).toBe(1.0)
+
+    // 正在朗读时先 cancel 再延后 60ms 播新句
+    fake.setBusy(true)
+    engine.speak('月亮的，月')
+    expect(fake.cancel).toHaveBeenCalledTimes(1)
+    expect(fake.spoken).toHaveLength(1)
+    const delayed = timers.find((t) => t.ms === 60)
+    expect(delayed).toBeDefined()
+    delayed!.fn()
+    expect(fake.spoken).toHaveLength(2)
+    expect(fake.spoken[1]!.text).toBe('月亮的，月')
+  })
+
+  it('retries once with system default voice when bound voice errors or stalls without starting', () => {
+    const fake = createFakeSynth({ busy: false })
+    const timers: { fn: () => void; ms: number }[] = []
+    const engine = createSpeechEngine({
+      isEnabled: () => true,
+      synth: fake.synth,
+      clipPlayer: null,
+      schedule: (fn, ms) => {
+        timers.push({ fn, ms })
+        return timers.length
+      },
+      cancelTimer: vi.fn(),
+    })
+
+    engine.speak('花朵的，花')
+    expect(fake.spoken).toHaveLength(1)
+    expect(fake.spoken[0]!.voice?.name).toBe('Tingting')
+
+    // 模拟 450ms 看门狗超时且未启动，自动降级 voice=null 重试一次
+    const watchdog = timers.find((t) => t.ms === 450)
+    expect(watchdog).toBeDefined()
+    watchdog!.fn()
+    expect(fake.spoken).toHaveLength(2)
+    expect(fake.spoken[1]!.voice).toBeNull()
+    expect(fake.spoken[1]!.lang).toBe('zh-CN')
+  })
+
   it('respects mute unless forced, and falls back to Web Speech when static audio fails', async () => {
-    const spoken: SpeakUtterance[] = []
-    const synth: SpeakSynth = {
-      getVoices: () => [{ lang: 'zh-CN', name: 'Tingting', localService: true }],
-      cancel: vi.fn(),
-      speak: (u) => spoken.push(u),
-    }
+    const fake = createFakeSynth({ busy: false })
     const clipPlayer: AudioClipPlayer = {
       play: vi.fn().mockResolvedValue(false),
       stop: vi.fn(),
@@ -41,25 +135,25 @@ describe('speechEngine', () => {
     let enabled = false
     const engine = createSpeechEngine({
       isEnabled: () => enabled,
-      synth,
+      synth: fake.synth,
       clipPlayer,
       staticAudioKeys: new Set(['cue_hua']),
     })
 
     expect(engine.speak('花朵的，花')).toBe(false)
-    expect(spoken).toHaveLength(0)
+    expect(fake.spoken).toHaveLength(0)
 
     // 手动点喇叭强制朗读
     expect(engine.speak('花朵的，花', { force: true })).toBe(true)
-    expect(spoken).toHaveLength(1)
-    expect(spoken[0]!.text).toBe('花朵的，花')
+    expect(fake.spoken).toHaveLength(1)
+    expect(fake.spoken[0]!.text).toBe('花朵的，花')
 
     // 开启声音后命中静态音频并验证失败回退
     enabled = true
     expect(engine.speak('花朵的，花', { audioKey: 'cue_hua' })).toBe(true)
     await Promise.resolve()
     expect(clipPlayer.play).toHaveBeenCalledWith('/idea_nb_cn/audio/cue_hua.mp3')
-    expect(spoken).toHaveLength(2)
+    expect(fake.spoken).toHaveLength(2)
   })
 })
 
@@ -74,7 +168,6 @@ describe('stickerPool', () => {
     }
     expect(new Set(dealt).size).toBe(STICKER_POOL_SIZE)
 
-    // 下一轮应重新洗牌
     const nextRound = dealSticker(bag, () => 0.12)
     expect(nextRound.bag.next).toBe(1)
 

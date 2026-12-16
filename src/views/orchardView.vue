@@ -14,6 +14,8 @@ const props = defineProps<{
   hintShown: boolean
   showPinyin: boolean
   busy: boolean
+  speaking?: boolean
+  promptHeard?: boolean
   feedback: TransientFeedback
 }>()
 
@@ -45,6 +47,10 @@ const FRUIT_THEMES = ['apple', 'peach', 'amber', 'berry'] as const
           <button
             type="button"
             class="speaker-btn"
+            :class="{
+              speaking: speaking,
+              invite: !promptHeard && !speaking,
+            }"
             aria-label="再听一遍题目"
             data-speak-btn
             @click="emit('speak')"
@@ -73,7 +79,7 @@ const FRUIT_THEMES = ['apple', 'peach', 'amber', 'berry'] as const
                 stroke-linecap="round"
               />
             </svg>
-            <span class="speaker-label">点我听声音</span>
+            <span class="speaker-label">{{ speaking ? '正在朗读...' : '点我听声音' }}</span>
           </button>
 
           <button
@@ -211,6 +217,33 @@ const FRUIT_THEMES = ['apple', 'peach', 'amber', 'berry'] as const
 .speaker-btn:active {
   transform: translateY(2px);
   box-shadow: 0 1px 0 #1f746a;
+}
+
+.speaker-btn.invite {
+  animation: speaker-invite 1.8s ease-in-out infinite;
+}
+
+.speaker-btn.speaking {
+  background: linear-gradient(180deg, #dcf8f3 0%, #b5ece3 100%);
+  box-shadow:
+    0 0 0 4px rgba(42, 157, 143, 0.35),
+    0 3px 0 #1f746a;
+}
+
+@keyframes speaker-invite {
+  0%,
+  100% {
+    box-shadow:
+      0 0 0 0 rgba(42, 157, 143, 0.45),
+      inset 0 2px 0 #ffffff,
+      0 3px 0 #1f746a;
+  }
+  50% {
+    box-shadow:
+      0 0 0 7px rgba(42, 157, 143, 0),
+      inset 0 2px 0 #ffffff,
+      0 3px 0 #1f746a;
+  }
 }
 
 .speaker-svg {

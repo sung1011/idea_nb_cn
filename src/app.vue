@@ -25,6 +25,10 @@ function onKeydown(event: KeyboardEvent) {
   session.handleKeydown(event)
 }
 
+function onFirstGesture() {
+  session.unlockAudio()
+}
+
 function onBackdropClick(event: MouseEvent) {
   if (!session.state.settingsOpen) return
   if (event.target === event.currentTarget) {
@@ -34,10 +38,14 @@ function onBackdropClick(event: MouseEvent) {
 
 onMounted(() => {
   window.addEventListener('keydown', onKeydown)
+  window.addEventListener('pointerdown', onFirstGesture, { passive: true })
+  window.addEventListener('touchstart', onFirstGesture, { passive: true })
 })
 
 onUnmounted(() => {
   window.removeEventListener('keydown', onKeydown)
+  window.removeEventListener('pointerdown', onFirstGesture)
+  window.removeEventListener('touchstart', onFirstGesture)
   if (!props.session) session.dispose()
 })
 </script>
@@ -102,6 +110,7 @@ onUnmounted(() => {
         v-if="session.state.settingsOpen"
         :show-pinyin="session.state.showPinyin"
         :sound-enabled="session.state.soundEnabled"
+        :voice-label="session.state.voiceLabel"
         :bank-scope="session.state.bankScope"
         :storage-message="session.state.storageMessage"
         :reset-confirming="session.state.resetConfirming"
@@ -116,6 +125,7 @@ onUnmounted(() => {
         @close="session.closeSettings"
         @pinyin="session.setShowPinyin"
         @sound="session.setSoundEnabled"
+        @test-audio="session.testAudio"
         @scope="session.setBankScope"
         @reset-ask="session.askReset"
         @reset-cancel="session.cancelReset"
@@ -146,6 +156,8 @@ onUnmounted(() => {
         :hint-shown="session.state.orchard.hintShown"
         :show-pinyin="session.state.showPinyin"
         :busy="session.state.busy"
+        :speaking="session.state.speaking"
+        :prompt-heard="session.state.promptHeard"
         :feedback="session.state.feedback"
         @speak="session.speakCurrentPrompt(true)"
         @toggle-hint="session.toggleOrchardHint"
