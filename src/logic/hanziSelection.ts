@@ -23,19 +23,33 @@ export function pickDistractorIds(
   rng: () => number,
   extraBlockedIds: readonly string[] = [],
   extraBlockedSyllables: readonly string[] = [],
+  preferredPool?: readonly HanziEntry[],
 ): string[] {
   const blockedIds = new Set<string>([target.id, ...extraBlockedIds])
   const blockedSyllables = new Set<string>([target.syllable, ...extraBlockedSyllables])
-  const candidates = shuffleList(
-    pool.filter((entry) => !blockedIds.has(entry.id) && !blockedSyllables.has(entry.syllable)),
-    rng,
-  )
   const picked: string[] = []
-  for (const item of candidates) {
-    if (blockedSyllables.has(item.syllable)) continue
-    blockedSyllables.add(item.syllable)
-    picked.push(item.id)
-    if (picked.length >= count) break
+
+  const takeFrom = (source: readonly HanziEntry[]) => {
+    const candidates = shuffleList(
+      source.filter((entry) => !blockedIds.has(entry.id) && !blockedSyllables.has(entry.syllable)),
+      rng,
+    )
+    for (const item of candidates) {
+      if (blockedIds.has(item.id) || blockedSyllables.has(item.syllable)) continue
+      blockedIds.add(item.id)
+      blockedSyllables.add(item.syllable)
+      picked.push(item.id)
+      if (picked.length >= count) break
+    }
   }
+
+  // 优先从在学字里抽干扰项，不足时从全池借用已学会字凑齐 4 选 1（绝不报错或少选项）
+  if (preferredPool && preferredPool.length > 0) {
+    takeFrom(preferredPool)
+  }
+  if (picked.length < count) {
+    takeFrom(pool)
+  }
+
   return picked
 }

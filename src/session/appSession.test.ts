@@ -179,4 +179,68 @@ describe('appSession lifecycle and persistence across all 5 plays', () => {
     expect(session.state.unlockedStickers).toHaveLength(0)
     expect(storage.getItem(STORAGE_KEY)).toBeTruthy()
   })
+
+  it('tracks consecutive correct streaks, immediately syncs incomplete rounds when mastering chars, and supports all-mastered review', () => {
+    const storage = createMemoryStorage()
+    const timer = makeManualTimer()
+    const speech = { speak: vi.fn(() => true), cancel: vi.fn() }
+    const sound = { play: vi.fn() }
+
+    const session = createAppSession({
+      storage,
+      sound,
+      speech,
+      schedule: timer.schedule,
+      cancelTimer: timer.cancel,
+      rng: () => 0.3,
+    })
+
+    // 勾选当前萤火虫题目为「已学会」，未完成局立即剔除该字
+    const currentTraceId = session.traceQuestion.value!.traceId
+    session.toggleMastered(currentTraceId)
+    expect(session.state.masteredIds).toContain(currentTraceId)
+    expect(session.state.trace!.questions.some((q) => q.traceId === currentTraceId)).toBe(false)
+
+    // 连续答对 3 次进入小星星建议列表，答错则清零连对
+    session.switchPlay('picto')
+    const targetId = session.pictoQuestion.value!.targetId
+    session.state.correctStreaks[targetId] = 2
+    session.pickPictoCard(targetId)
+    expect(session.state.correctStreaks[targetId]).toBe(3)
+    expect(session.suggestedMasteredIds.value).toContain(targetId)
+    timer.flushAll()
+
+    // 把 16 个萤火虫字全部标为已学会 -> 切回萤火虫进入全部学会状态，可一键全字巩固玩一局
+    session.switchPlay('trace')
+    const allTraceIds = [
+      'yi',
+      'er',
+      'san',
+      'shi_ten',
+      'ren',
+      'da',
+      'mu_wood',
+      'kou',
+      'ri',
+      'yue',
+      'shan',
+      'shui',
+      'huo',
+      'tu_earth',
+      'shang',
+      'xia',
+    ]
+    session.markMasteredBatch(allTraceIds)
+    expect(session.currentPlayAllMastered.value).toBe(true)
+    expect(session.state.trace!.questions).toHaveLength(0)
+
+    session.startReviewAllRound()
+    expect(session.currentPlayAllMastered.value).toBe(false)
+    expect(session.state.trace!.questions).toHaveLength(10)
+    expect(session.state.trace!.reviewAllRound).toBe(true)
+
+    // 重新加载后 masteredIds 持久化保留
+    const reloaded = createAppSession({ storage, sound, speech, rng: () => 0.3 })
+    expect(reloaded.state.masteredIds).toContain(currentTraceId)
+  })
 })

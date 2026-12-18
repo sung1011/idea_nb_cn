@@ -1,0 +1,515 @@
+<script setup lang="ts">
+import { computed, ref } from 'vue'
+import hanziText from '../components/hanziText.vue'
+import {
+  ALL_LEARNABLE_CHARS,
+  getLearnableCharById,
+  LEARNABLE_GROUPS,
+  SUGGEST_MASTERED_STREAK,
+} from '../data/masteryCatalog'
+
+type FilterTab = 'all' | 'learning' | 'mastered'
+
+const props = defineProps<{
+  masteredIds: readonly string[]
+  correctStreaks: Readonly<Record<string, number>>
+  suggestedIds: readonly string[]
+  showPinyin: boolean
+  backLabel?: string
+}>()
+
+const emit = defineEmits<{
+  close: []
+  toggle: [id: string]
+  acceptSuggested: [ids: readonly string[]]
+  clearAll: []
+}>()
+
+const filter = ref<FilterTab>('all')
+
+const masteredSet = computed(() => new Set(props.masteredIds))
+const totalCount = ALL_LEARNABLE_CHARS.length
+const masteredCount = computed(() => props.masteredIds.length)
+const learningCount = computed(() => Math.max(0, totalCount - masteredCount.value))
+const progressPct = computed(() =>
+  totalCount > 0 ? Math.round((masteredCount.value / totalCount) * 100) : 0,
+)
+
+const suggestedChars = computed(() =>
+  props.suggestedIds
+    .map((id) => getLearnableCharById(id)?.char)
+    .filter((ch): ch is string => Boolean(ch)),
+)
+
+const visibleGroups = computed(() => {
+  const mSet = masteredSet.value
+  return LEARNABLE_GROUPS.map((group) => {
+    const groupTotal = group.items.length
+    const groupMastered = group.items.filter((item) => mSet.has(item.id)).length
+    const items = group.items.filter((item) => {
+      const isMastered = mSet.has(item.id)
+      if (filter.value === 'learning') return !isMastered
+      if (filter.value === 'mastered') return isMastered
+      return true
+    })
+    return {
+      ...group,
+      groupTotal,
+      groupMastered,
+      items,
+    }
+  }).filter((group) => group.items.length > 0)
+})
+
+function isSuggested(id: string): boolean {
+  return !masteredSet.value.has(id) && (props.correctStreaks[id] ?? 0) >= SUGGEST_MASTERED_STREAK
+}
+</script>
+
+<template>
+  <section class="mastered-page" data-mastered-view>
+    <header class="head">
+      <p class="head-note">点选学会的字，游戏中不再出现</p>
+      <button type="button" class="back" data-mastered-back @click="emit('close')">
+        {{ backLabel ?? '返回' }}
+      </button>
+    </header>
+
+    <!-- 毕业总进度条 -->
+    <div class="summary-card">
+      <div class="summary-row">
+        <span class="summary-title">🎓 已学会 {{ masteredCount }} / {{ totalCount }} 字</span>
+        <span class="summary-sub">在学 {{ learningCount }} 字</span>
+      </div>
+      <div class="meter" aria-hidden="true">
+        <span class="meter-fill" :style="{ width: `${progressPct}%` }" />
+      </div>
+    </div>
+
+    <!-- 连续答对 >= 3 次的小星星建议条（由家长手动决定） -->
+    <div v-if="suggestedIds.length > 0" class="suggest-box" data-master-suggest-box>
+      <p class="suggest-text">
+        <span aria-hidden="true">⭐</span>
+        <span>
+          连续答对 {{ SUGGEST_MASTERED_STREAK }} 次以上，建议毕业：
+          <strong>{{ suggestedChars.join('、') }}</strong>
+        </span>
+      </p>
+      <button
+        type="button"
+        class="suggest-btn"
+        data-master-accept-suggested
+        @click="emit('acceptSuggested', suggestedIds)"
+      >
+        一键标为已学会
+      </button>
+    </div>
+
+    <!-- 筛选条 -->
+    <div class="filter-tabs" role="tablist" aria-label="筛选字库">
+      <button
+        type="button"
+        role="tab"
+        class="tab"
+        :class="{ on: filter === 'all' }"
+        :aria-selected="filter === 'all'"
+        data-master-filter="all"
+        @click="filter = 'all'"
+      >
+        全部 ({{ totalCount }})
+      </button>
+      <button
+        type="button"
+        role="tab"
+        class="tab"
+        :class="{ on: filter === 'learning' }"
+        :aria-selected="filter === 'learning'"
+        data-master-filter="learning"
+        @click="filter = 'learning'"
+      >
+        在学 ({{ learningCount }})
+      </button>
+      <button
+        type="button"
+        role="tab"
+        class="tab"
+        :class="{ on: filter === 'mastered' }"
+        :aria-selected="filter === 'mastered'"
+        data-master-filter="mastered"
+        @click="filter = 'mastered'"
+      >
+        已学会 ({{ masteredCount }})
+      </button>
+    </div>
+
+    <p v-if="visibleGroups.length === 0" class="empty-note" data-master-empty>
+      {{
+        filter === 'mastered'
+          ? '还没有标记已学会的字，切到「全部」点选即可。'
+          : '太厉害啦！所有字都已经标为已学会。'
+      }}
+    </p>
+
+    <!-- 分组木质字墙 -->
+    <div v-for="group in visibleGroups" :key="group.id" class="group-block">
+      <div class="group-head">
+        <div>
+          <h3 class="group-title">{{ group.title }}</h3>
+          <p class="group-sub">{{ group.subtitle }}</p>
+        </div>
+        <span class="group-count">{{ group.groupMastered }} / {{ group.groupTotal }}</span>
+      </div>
+
+      <div class="tile-grid">
+        <button
+          v-for="item in group.items"
+          :key="item.id"
+          type="button"
+          class="tile"
+          :class="{
+            mastered: masteredSet.has(item.id),
+            suggested: isSuggested(item.id),
+          }"
+          :aria-pressed="masteredSet.has(item.id)"
+          :aria-label="`${item.char}（${item.word}）${masteredSet.has(item.id) ? '已学会' : '在学'}`"
+          :data-master-tile="item.id"
+          @click="emit('toggle', item.id)"
+        >
+          <span v-if="masteredSet.has(item.id)" class="badge check" aria-hidden="true">✓</span>
+          <span
+            v-else-if="isSuggested(item.id)"
+            class="badge star"
+            data-master-star
+            aria-hidden="true"
+            >⭐</span
+          >
+          <hanzi-text
+            :char="item.char"
+            :pinyin="item.pinyin"
+            :show-pinyin="showPinyin"
+            size="sm"
+          />
+          <span class="word">{{ item.word }}</span>
+        </button>
+      </div>
+    </div>
+
+    <button
+      v-if="masteredCount > 0"
+      type="button"
+      class="clear-btn"
+      data-master-clear-all
+      @click="emit('clearAll')"
+    >
+      全部放回在学（保留贴纸册）
+    </button>
+  </section>
+</template>
+
+<style scoped>
+.mastered-page {
+  display: grid;
+  gap: 12px;
+  padding-bottom: 18px;
+}
+
+.head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding-bottom: 8px;
+  border-bottom: 1.5px dashed rgba(59, 42, 26, 0.16);
+}
+
+.head-note {
+  margin: 0;
+  font-size: 0.9rem;
+  font-weight: 750;
+  color: var(--muted);
+}
+
+.back {
+  flex-shrink: 0;
+  min-height: 44px;
+  padding: 6px 16px 8px;
+  border: 2.5px solid var(--line);
+  border-radius: 16px;
+  background: linear-gradient(180deg, #fffdf9 0%, #f6e4c8 100%);
+  box-shadow:
+    inset 0 2px 0 #ffffff,
+    0 3px 0 #9f7952;
+  font-weight: 800;
+}
+
+.back:active {
+  transform: translateY(2px);
+}
+
+.summary-card {
+  display: grid;
+  gap: 8px;
+  padding: 12px 14px;
+  border: 2.5px solid var(--line);
+  border-radius: 20px;
+  background: linear-gradient(180deg, #fffdf8 0%, #f7e6cb 100%);
+  box-shadow: var(--bevel-wood);
+}
+
+.summary-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.summary-title {
+  font-size: 1.04rem;
+  font-weight: 800;
+  color: var(--ink);
+}
+
+.summary-sub {
+  font-size: 0.88rem;
+  font-weight: 750;
+  color: var(--muted);
+}
+
+.meter {
+  height: 12px;
+  border-radius: 999px;
+  border: 2px solid var(--line);
+  background: rgba(232, 207, 169, 0.55);
+  overflow: hidden;
+}
+
+.meter-fill {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #3eb8a9 0%, #2a9d8f 100%);
+  transition: width 0.25s ease;
+}
+
+.suggest-box {
+  display: grid;
+  gap: 8px;
+  padding: 11px 13px;
+  border: 2.5px solid #c67635;
+  border-radius: 18px;
+  background: linear-gradient(180deg, #fffaf0 0%, #ffe9be 100%);
+  box-shadow: inset 0 2px 0 #ffffff, 0 3px 0 #c68e4a;
+}
+
+.suggest-text {
+  margin: 0;
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  font-size: 0.9rem;
+  font-weight: 750;
+  color: #5b3b18;
+  line-height: 1.4;
+}
+
+.suggest-btn {
+  min-height: 42px;
+  padding: 6px 14px 8px;
+  border: 2.4px solid var(--line);
+  border-radius: 14px;
+  background: linear-gradient(180deg, #3bb8a8 0%, #269284 100%);
+  color: #fffdf8;
+  box-shadow: var(--bevel-teal);
+  font-size: 0.92rem;
+  font-weight: 800;
+}
+
+.suggest-btn:active {
+  transform: translateY(2px);
+}
+
+.filter-tabs {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.tab {
+  min-height: 44px;
+  padding: 6px 6px 8px;
+  border: 2.4px solid var(--line);
+  border-radius: 15px;
+  background: linear-gradient(180deg, #fffdf9 0%, #f6e4c8 100%);
+  box-shadow: inset 0 2px 0 #ffffff, 0 3px 0 #9f7952;
+  font-size: 0.86rem;
+  font-weight: 800;
+}
+
+.tab.on {
+  background: linear-gradient(180deg, #3bb8a8 0%, #269284 100%);
+  color: #fffdf8;
+  box-shadow: var(--bevel-teal);
+}
+
+.tab:active {
+  transform: translateY(2px);
+}
+
+.empty-note {
+  margin: 4px 0;
+  padding: 18px 14px;
+  border: 2.4px dashed rgba(59, 42, 26, 0.35);
+  border-radius: 20px;
+  text-align: center;
+  font-size: 0.95rem;
+  font-weight: 750;
+  color: var(--muted);
+  background: rgba(255, 253, 248, 0.65);
+}
+
+.group-block {
+  display: grid;
+  gap: 8px;
+  padding: 12px;
+  border: 2.5px solid var(--line);
+  border-radius: 22px;
+  background: rgba(255, 252, 244, 0.72);
+  box-shadow: inset 0 2px 0 #ffffff, 0 3px 0 #b8946a;
+}
+
+.group-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.group-title {
+  margin: 0;
+  font-size: 0.98rem;
+  font-weight: 800;
+  color: var(--ink);
+}
+
+.group-sub {
+  margin: 1px 0 0;
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: var(--muted);
+}
+
+.group-count {
+  padding: 2px 10px;
+  border: 2px solid var(--line);
+  border-radius: 999px;
+  background: #ffecc8;
+  font-size: 0.82rem;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
+.tile-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px 8px;
+  padding-top: 2px;
+}
+
+.tile {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  min-height: 76px;
+  padding: 8px 4px 7px;
+  border: 2.4px solid var(--line);
+  border-radius: 16px;
+  background: linear-gradient(180deg, #fffdf9 0%, #f6e6cc 100%);
+  box-shadow: inset 0 2px 0 #ffffff, 0 3px 0 #a98155;
+}
+
+.tile:active {
+  transform: translateY(2px);
+}
+
+.tile.suggested {
+  border-color: #c67635;
+  background: linear-gradient(180deg, #fffef6 0%, #ffecc2 100%);
+  box-shadow: inset 0 2px 0 #ffffff, 0 3px 0 #c68740;
+}
+
+.tile.mastered {
+  border-color: #185e55;
+  background: linear-gradient(180deg, #dbf7f2 0%, #aae7dd 100%);
+  box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.7), 0 3px 0 #1f746a;
+}
+
+.word {
+  font-size: 0.72rem;
+  font-weight: 750;
+  color: var(--muted);
+  line-height: 1;
+}
+
+.tile.mastered .word {
+  color: #165950;
+}
+
+.badge {
+  position: absolute;
+  top: -6px;
+  right: -5px;
+  z-index: 1;
+  line-height: 1;
+  pointer-events: none;
+}
+
+.badge.check {
+  width: 20px;
+  height: 20px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  border: 1.8px solid var(--line);
+  background: #2a9d8f;
+  color: #fffdf8;
+  box-shadow: 0 2px 0 rgba(24, 94, 85, 0.35);
+  font-size: 0.74rem;
+  font-weight: 900;
+}
+
+.badge.star {
+  width: 20px;
+  height: 20px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  border: 1.6px solid #c67635;
+  background: #fff6dc;
+  font-size: 0.68rem;
+}
+
+.clear-btn {
+  min-height: 46px;
+  padding: 8px 16px 10px;
+  border: 2.5px solid var(--line);
+  border-radius: 16px;
+  background: linear-gradient(180deg, #fffdf9 0%, #f3dfc1 100%);
+  box-shadow: inset 0 2px 0 #ffffff, 0 3px 0 #9f7952;
+  font-size: 0.94rem;
+  font-weight: 800;
+  color: var(--muted);
+}
+
+.clear-btn:active {
+  transform: translateY(2px);
+}
+
+@media (min-width: 760px) and (orientation: landscape) {
+  .tile-grid {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
+}
+</style>

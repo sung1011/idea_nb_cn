@@ -1,15 +1,17 @@
 <script setup lang="ts">
 import { onMounted, onUnmounted } from 'vue'
+import allMasteredCard from './components/allMasteredCard.vue'
 import playSwitch from './components/playSwitch.vue'
 import roundComplete from './components/roundComplete.vue'
 import stickerAlbum from './components/stickerAlbum.vue'
 import updatePopover from './components/updatePopover.vue'
 import { useAppVersions } from './composables/useAppVersions'
 import { useInstallPrompt } from './composables/useInstallPrompt'
-import { ROUND_SIZE } from './logic/playKind'
+import { ALL_LEARNABLE_CHARS } from './data/masteryCatalog'
 import { createAppSession, type AppSession } from './session/appSession'
 import fishView from './views/fishView.vue'
 import marketView from './views/marketView.vue'
+import masteredWordsView from './views/masteredWordsView.vue'
 import parentSettingsView from './views/parentSettingsView.vue'
 import pictoView from './views/pictoView.vue'
 import sandView from './views/sandView.vue'
@@ -23,6 +25,8 @@ const session = props.session ?? createAppSession()
 const versions = useAppVersions()
 const install = useInstallPrompt()
 
+const totalLearnableCount = ALL_LEARNABLE_CHARS.length
+
 function onKeydown(event: KeyboardEvent) {
   session.handleKeydown(event)
 }
@@ -32,8 +36,12 @@ function onFirstGesture() {
 }
 
 function onBackdropClick(event: MouseEvent) {
-  if (!session.state.settingsOpen) return
-  if (event.target === event.currentTarget) {
+  if (event.target !== event.currentTarget) return
+  if (session.state.masteredViewOpen) {
+    session.closeMasteredView()
+    return
+  }
+  if (session.state.settingsOpen) {
     session.closeSettings()
   }
 }
@@ -56,12 +64,13 @@ onUnmounted(() => {
   <div class="page" @click="onBackdropClick">
     <main class="shell">
       <header class="top">
-        <p v-if="session.state.settingsOpen" class="brand" data-settings-title>设置</p>
+        <p v-if="session.state.masteredViewOpen" class="brand" data-mastered-title>已学会的字</p>
+        <p v-else-if="session.state.settingsOpen" class="brand" data-settings-title>设置</p>
         <play-switch v-else :value="session.state.activePlay" @change="session.switchPlay" />
 
         <div class="gear-wrap">
           <button
-            v-if="!session.state.settingsOpen"
+            v-if="!session.state.settingsOpen && !session.state.masteredViewOpen"
             type="button"
             class="album-trigger"
             aria-label="我的汉字贴纸册"
@@ -80,7 +89,7 @@ onUnmounted(() => {
           </button>
 
           <button
-            v-if="!session.state.settingsOpen"
+            v-if="!session.state.settingsOpen && !session.state.masteredViewOpen"
             type="button"
             class="gear"
             aria-label="设置"
@@ -100,7 +109,11 @@ onUnmounted(() => {
           </button>
 
           <update-popover
-            v-if="!session.state.settingsOpen && versions.pending.value.length > 0"
+            v-if="
+              !session.state.settingsOpen &&
+              !session.state.masteredViewOpen &&
+              versions.pending.value.length > 0
+            "
             :pending="versions.pending.value"
             :updating="versions.updating.value"
             @update="versions.applyUpdate"
@@ -108,12 +121,28 @@ onUnmounted(() => {
         </div>
       </header>
 
+      <mastered-words-view
+        v-if="session.state.masteredViewOpen"
+        :mastered-ids="session.state.masteredIds"
+        :correct-streaks="session.state.correctStreaks"
+        :suggested-ids="session.suggestedMasteredIds.value"
+        :show-pinyin="session.state.showPinyin"
+        :back-label="session.state.masteredReturnTo === 'settings' ? '返回设置' : '返回游戏'"
+        @close="session.closeMasteredView"
+        @toggle="session.toggleMastered"
+        @accept-suggested="session.markMasteredBatch"
+        @clear-all="session.clearAllMastered"
+      />
+
       <parent-settings-view
-        v-if="session.state.settingsOpen"
+        v-else-if="session.state.settingsOpen"
         :show-pinyin="session.state.showPinyin"
         :sound-enabled="session.state.soundEnabled"
         :voice-label="session.state.voiceLabel"
         :bank-scope="session.state.bankScope"
+        :mastered-count="session.state.masteredIds.length"
+        :total-learnable-count="totalLearnableCount"
+        :suggested-count="session.suggestedMasteredIds.value.length"
         :storage-message="session.state.storageMessage"
         :reset-confirming="session.state.resetConfirming"
         :build-version="versions.buildVersion"
@@ -129,6 +158,7 @@ onUnmounted(() => {
         @sound="session.setSoundEnabled"
         @test-audio="session.testAudio"
         @scope="session.setBankScope"
+        @open-mastered="session.openMasteredView('settings')"
         @reset-ask="session.askReset"
         @reset-cancel="session.cancelReset"
         @reset-confirm="session.confirmReset"
@@ -146,6 +176,16 @@ onUnmounted(() => {
         @speak-sticker="session.speakSticker"
       />
 
+      <all-mastered-card
+        v-else-if="session.currentPlayAllMastered.value"
+        :play="session.state.activePlay"
+        :bank-scope="session.state.bankScope"
+        :mastered-count="session.state.masteredIds.length"
+        @manage-mastered="session.openMasteredView('game')"
+        @review-all="session.startReviewAllRound"
+        @open-settings="session.openSettings"
+      />
+
       <trace-view
         v-else-if="
           session.state.activePlay === 'trace' &&
@@ -157,7 +197,7 @@ onUnmounted(() => {
         :entry="session.traceEntry.value"
         :completed-strokes="session.state.trace.completedStrokes"
         :index="session.state.trace.index"
-        :total="ROUND_SIZE"
+        :total="session.state.trace.questions.length"
         :show-pinyin="session.state.showPinyin"
         :busy="session.state.busy"
         :speaking="session.state.speaking"
@@ -176,7 +216,7 @@ onUnmounted(() => {
         "
         :question="session.pictoQuestion.value"
         :index="session.state.picto.index"
-        :total="ROUND_SIZE"
+        :total="session.state.picto.questions.length"
         :morph-shown="session.state.picto.morphShown"
         :show-pinyin="session.state.showPinyin"
         :busy="session.state.busy"
@@ -194,7 +234,7 @@ onUnmounted(() => {
         "
         :question="session.sandQuestion.value"
         :index="session.state.sand.index"
-        :total="ROUND_SIZE"
+        :total="session.state.sand.questions.length"
         :hint-shown="session.state.sand.hintShown"
         :show-pinyin="session.state.showPinyin"
         :busy="session.state.busy"
@@ -216,7 +256,7 @@ onUnmounted(() => {
         "
         :question="session.fishQuestion.value"
         :index="session.state.fish.index"
-        :total="ROUND_SIZE"
+        :total="session.state.fish.questions.length"
         :hint-shown="session.state.fish.hintShown"
         :show-pinyin="session.state.showPinyin"
         :busy="session.state.busy"
@@ -240,7 +280,7 @@ onUnmounted(() => {
         :phrase="session.marketPhrase.value"
         :basket="session.state.market.basket"
         :index="session.state.market.index"
-        :total="ROUND_SIZE"
+        :total="session.state.market.questions.length"
         :hint-shown="session.state.market.hintShown"
         :show-pinyin="session.state.showPinyin"
         :busy="session.state.busy"

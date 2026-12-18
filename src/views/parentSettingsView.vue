@@ -9,6 +9,9 @@ defineProps<{
   soundEnabled: boolean
   voiceLabel?: string
   bankScope: BankScope
+  masteredCount: number
+  totalLearnableCount: number
+  suggestedCount: number
   storageMessage: string
   resetConfirming: boolean
   buildVersion: string
@@ -27,6 +30,7 @@ const emit = defineEmits<{
   sound: [enabled: boolean]
   testAudio: []
   scope: [scope: BankScope]
+  openMastered: []
   resetAsk: []
   resetCancel: []
   resetConfirm: []
@@ -43,6 +47,25 @@ const emit = defineEmits<{
     </header>
 
     <div class="body">
+      <p class="label">已学会的字</p>
+      <button
+        type="button"
+        class="mastered-entry"
+        data-open-mastered
+        @click="emit('openMastered')"
+      >
+        <span class="entry-left">
+          <span class="entry-title">🎓 管理已学会的字</span>
+          <span v-if="suggestedCount > 0" class="entry-sub suggest">
+            ⭐ 有 {{ suggestedCount }} 个字连续答对 3 次，可标记毕业
+          </span>
+          <span v-else class="entry-sub">点选学会的字，游戏中不再出现</span>
+        </span>
+        <span class="entry-pill" data-mastered-summary>
+          {{ masteredCount }} / {{ totalLearnableCount }} ›
+        </span>
+      </button>
+
       <p class="label">拼音显示</p>
       <div class="two-col" role="radiogroup" aria-label="拼音显示开关" data-pinyin-toggle>
         <button
@@ -209,6 +232,58 @@ const emit = defineEmits<{
   font-size: 0.98rem;
   font-weight: 800;
   color: #5b3f26;
+}
+
+.mastered-entry {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  width: 100%;
+  padding: 12px 14px;
+  border: 2.5px solid var(--line);
+  border-radius: 18px;
+  background: linear-gradient(180deg, #fffdf9 0%, #f7e6cb 100%);
+  box-shadow: inset 0 2px 0 #ffffff, 0 4px 0 #9f7952;
+  text-align: left;
+}
+
+.mastered-entry:active {
+  transform: translateY(2px);
+  box-shadow: inset 0 2px 0 #ffffff, 0 2px 0 #9f7952;
+}
+
+.entry-left {
+  display: grid;
+  gap: 2px;
+}
+
+.entry-title {
+  font-size: 1rem;
+  font-weight: 800;
+  color: var(--ink);
+}
+
+.entry-sub {
+  font-size: 0.82rem;
+  font-weight: 700;
+  color: var(--muted);
+}
+
+.entry-sub.suggest {
+  color: #a85c18;
+}
+
+.entry-pill {
+  flex-shrink: 0;
+  padding: 5px 12px;
+  border: 2px solid var(--line);
+  border-radius: 999px;
+  background: #e2f8f4;
+  color: var(--teal-dark);
+  font-size: 0.88rem;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
 }
 
 .back,

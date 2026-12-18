@@ -23,7 +23,11 @@ export type BasketEval =
       swapped: boolean
     }
 
-function pickShelfIds(phrase: MarketPhrase, rng: () => number): string[] {
+function pickShelfIds(
+  phrase: MarketPhrase,
+  masteredSet: ReadonlySet<string>,
+  rng: () => number,
+): string[] {
   const [firstId, secondId] = phrase.hanziIds
   const first = getHanziById(firstId)
   const second = getHanziById(secondId)
@@ -33,17 +37,21 @@ function pickShelfIds(phrase: MarketPhrase, rng: () => number): string[] {
     ...(second ? [second.syllable] : []),
   ])
 
-  const candidates = shuffleList(
-    HANZI_BANK.filter((item) => !blockedIds.has(item.id) && !blockedSyllables.has(item.syllable)),
-    rng,
-  )
-
   const distractors: string[] = []
-  for (const item of candidates) {
-    if (blockedSyllables.has(item.syllable)) continue
-    blockedSyllables.add(item.syllable)
-    distractors.push(item.id)
-    if (distractors.length >= 4) break
+  const takeFrom = (candidates: typeof HANZI_BANK) => {
+    for (const item of shuffleList(candidates, rng)) {
+      if (blockedIds.has(item.id) || blockedSyllables.has(item.syllable)) continue
+      blockedIds.add(item.id)
+      blockedSyllables.add(item.syllable)
+      distractors.push(item.id)
+      if (distractors.length >= 4) break
+    }
+  }
+
+  // 优先从未学会的字里选货架干扰牌，不够时借用全字库补齐 6 块
+  takeFrom(HANZI_BANK.filter((item) => !masteredSet.has(item.id)))
+  if (distractors.length < 4) {
+    takeFrom(HANZI_BANK)
   }
 
   return shuffleList([firstId, secondId, ...distractors], rng)
@@ -51,15 +59,24 @@ function pickShelfIds(phrase: MarketPhrase, rng: () => number): string[] {
 
 export function buildMarketRound(options?: {
   reviewIds?: readonly string[]
+  masteredIds?: readonly string[]
   count?: number
   rng?: () => number
 }): MarketQuestion[] {
   const rng = options?.rng ?? Math.random
   const count = options?.count ?? ROUND_SIZE
-  const reviewSet = new Set(options?.reviewIds ?? [])
+  const masteredSet = new Set(options?.masteredIds ?? [])
+
+  // 以熟带生：只要双字词里至少有一个字还在学就保留；两字都已学会才跳过
+  const eligiblePhrases = MARKET_PHRASES.filter(
+    (item) => !masteredSet.has(item.hanziIds[0]) || !masteredSet.has(item.hanziIds[1]),
+  )
+  if (eligiblePhrases.length === 0) return []
+
+  const reviewSet = new Set((options?.reviewIds ?? []).filter((id) => !masteredSet.has(id)))
 
   const reviewPhrases = shuffleList(
-    MARKET_PHRASES.filter(
+    eligiblePhrases.filter(
       (item) => reviewSet.has(item.hanziIds[0]) || reviewSet.has(item.hanziIds[1]),
     ),
     rng,
@@ -67,18 +84,19 @@ export function buildMarketRound(options?: {
 
   const usedIds = new Set(reviewPhrases.map((p) => p.id))
   const rest = shuffleList(
-    MARKET_PHRASES.filter((item) => !usedIds.has(item.id)),
+    eligiblePhrases.filter((item) => !usedIds.has(item.id)),
     rng,
   )
 
+  const targetCount = Math.min(count, eligiblePhrases.length)
   const picked = shuffleList(
-    [...reviewPhrases, ...rest.slice(0, Math.max(0, count - reviewPhrases.length))],
+    [...reviewPhrases, ...rest.slice(0, Math.max(0, targetCount - reviewPhrases.length))],
     rng,
-  ).slice(0, count)
+  ).slice(0, targetCount)
 
   return picked.map((phrase) => ({
     phraseId: phrase.id,
-    shelfIds: pickShelfIds(phrase, rng),
+    shelfIds: pickShelfIds(phrase, masteredSet, rng),
   }))
 }
 

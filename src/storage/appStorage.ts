@@ -1,4 +1,5 @@
 import { getHanziById, isBankScope, type BankScope } from '../data/hanziBank'
+import { isLearnableId } from '../data/masteryCatalog'
 import { getTraceById } from '../data/traceBank'
 import { isValidFishQuestion, type FishQuestion } from '../logic/fishProblem'
 import { isValidMarketQuestion, type MarketQuestion } from '../logic/marketProblem'
@@ -25,6 +26,7 @@ export type TraceSnapshot = {
   index: number
   completedStrokes: number
   stickerId?: StickerId
+  reviewAllRound?: boolean
 }
 
 export type PictoSnapshot = {
@@ -33,6 +35,7 @@ export type PictoSnapshot = {
   index: number
   morphShown: boolean
   stickerId?: StickerId
+  reviewAllRound?: boolean
 }
 
 export type SandSnapshot = {
@@ -41,6 +44,7 @@ export type SandSnapshot = {
   index: number
   hintShown: boolean
   stickerId?: StickerId
+  reviewAllRound?: boolean
 }
 
 export type FishSnapshot = {
@@ -49,6 +53,7 @@ export type FishSnapshot = {
   index: number
   hintShown: boolean
   stickerId?: StickerId
+  reviewAllRound?: boolean
 }
 
 export type MarketSnapshot = {
@@ -58,6 +63,7 @@ export type MarketSnapshot = {
   basket: [string | null, string | null]
   hintShown: boolean
   stickerId?: StickerId
+  reviewAllRound?: boolean
 }
 
 export type PersistedState = {
@@ -69,6 +75,8 @@ export type PersistedState = {
   stickerBag: StickerBag
   unlockedStickers: StickerId[]
   reviewIds: string[]
+  masteredIds: string[]
+  correctStreaks: Record<string, number>
   trace: TraceSnapshot | null
   picto: PictoSnapshot | null
   sand: SandSnapshot | null
@@ -86,12 +94,20 @@ export function defaultPersistedState(): PersistedState {
     stickerBag: emptyStickerBag(),
     unlockedStickers: [],
     reviewIds: [],
+    masteredIds: [],
+    correctStreaks: {},
     trace: null,
     picto: null,
     sand: null,
     fish: null,
     market: null,
   }
+}
+
+function isValidRoundIndex(questionsLength: number, index: unknown): index is number {
+  if (typeof index !== 'number' || !Number.isInteger(index)) return false
+  if (questionsLength === 0) return index === 0
+  return index >= 0 && index < questionsLength
 }
 
 function parseSimpleHintSnapshot<Q>(
@@ -103,15 +119,15 @@ function parseSimpleHintSnapshot<Q>(
   index: number
   hintShown: boolean
   stickerId?: StickerId
+  reviewAllRound?: boolean
 } | null {
   if (!raw || typeof raw !== 'object') return null
   const s = raw as Record<string, unknown>
   if (s.phase !== 'play' && s.phase !== 'complete') return null
-  if (!Array.isArray(s.questions) || s.questions.length !== ROUND_SIZE) return null
+  if (!Array.isArray(s.questions) || s.questions.length > ROUND_SIZE) return null
+  if (s.phase === 'complete' && s.questions.length === 0) return null
   if (!s.questions.every(validator)) return null
-  if (typeof s.index !== 'number' || !Number.isInteger(s.index) || s.index < 0 || s.index >= ROUND_SIZE) {
-    return null
-  }
+  if (!isValidRoundIndex(s.questions.length, s.index)) return null
   const stickerId = isStickerId(s.stickerId) ? s.stickerId : undefined
   if (s.phase === 'complete' && !stickerId) return null
   return {
@@ -120,6 +136,7 @@ function parseSimpleHintSnapshot<Q>(
     index: s.index,
     hintShown: Boolean(s.hintShown),
     stickerId,
+    reviewAllRound: s.reviewAllRound ? true : undefined,
   }
 }
 
@@ -127,11 +144,10 @@ function parsePictoSnapshot(raw: unknown): PictoSnapshot | null {
   if (!raw || typeof raw !== 'object') return null
   const s = raw as Record<string, unknown>
   if (s.phase !== 'play' && s.phase !== 'complete') return null
-  if (!Array.isArray(s.questions) || s.questions.length !== ROUND_SIZE) return null
+  if (!Array.isArray(s.questions) || s.questions.length > ROUND_SIZE) return null
+  if (s.phase === 'complete' && s.questions.length === 0) return null
   if (!s.questions.every(isValidPictoQuestion)) return null
-  if (typeof s.index !== 'number' || !Number.isInteger(s.index) || s.index < 0 || s.index >= ROUND_SIZE) {
-    return null
-  }
+  if (!isValidRoundIndex(s.questions.length, s.index)) return null
   const stickerId = isStickerId(s.stickerId) ? s.stickerId : undefined
   if (s.phase === 'complete' && !stickerId) return null
   return {
@@ -140,6 +156,7 @@ function parsePictoSnapshot(raw: unknown): PictoSnapshot | null {
     index: s.index,
     morphShown: Boolean(s.morphShown),
     stickerId,
+    reviewAllRound: s.reviewAllRound ? true : undefined,
   }
 }
 
@@ -147,18 +164,17 @@ function parseMarketSnapshot(raw: unknown): MarketSnapshot | null {
   if (!raw || typeof raw !== 'object') return null
   const s = raw as Record<string, unknown>
   if (s.phase !== 'play' && s.phase !== 'complete') return null
-  if (!Array.isArray(s.questions) || s.questions.length !== ROUND_SIZE) return null
+  if (!Array.isArray(s.questions) || s.questions.length > ROUND_SIZE) return null
+  if (s.phase === 'complete' && s.questions.length === 0) return null
   if (!s.questions.every(isValidMarketQuestion)) return null
-  if (typeof s.index !== 'number' || !Number.isInteger(s.index) || s.index < 0 || s.index >= ROUND_SIZE) {
-    return null
-  }
+  if (!isValidRoundIndex(s.questions.length, s.index)) return null
   const stickerId = isStickerId(s.stickerId) ? s.stickerId : undefined
   if (s.phase === 'complete' && !stickerId) return null
 
-  const currentQuestion = s.questions[s.index] as MarketQuestion
-  const shelfSet = new Set(currentQuestion.shelfIds)
   let basket: [string | null, string | null] = [null, null]
-  if (Array.isArray(s.basket) && s.basket.length === 2) {
+  if (s.questions.length > 0 && Array.isArray(s.basket) && s.basket.length === 2) {
+    const currentQuestion = s.questions[s.index] as MarketQuestion
+    const shelfSet = new Set(currentQuestion.shelfIds)
     const b0 = typeof s.basket[0] === 'string' && shelfSet.has(s.basket[0]) ? s.basket[0] : null
     const b1 =
       typeof s.basket[1] === 'string' && shelfSet.has(s.basket[1]) && s.basket[1] !== b0
@@ -174,6 +190,7 @@ function parseMarketSnapshot(raw: unknown): MarketSnapshot | null {
     basket,
     hintShown: Boolean(s.hintShown),
     stickerId,
+    reviewAllRound: s.reviewAllRound ? true : undefined,
   }
 }
 
@@ -181,23 +198,26 @@ function parseTraceSnapshot(raw: unknown): TraceSnapshot | null {
   if (!raw || typeof raw !== 'object') return null
   const s = raw as Record<string, unknown>
   if (s.phase !== 'play' && s.phase !== 'complete') return null
-  if (!Array.isArray(s.questions) || s.questions.length !== ROUND_SIZE) return null
+  if (!Array.isArray(s.questions) || s.questions.length > ROUND_SIZE) return null
+  if (s.phase === 'complete' && s.questions.length === 0) return null
   if (!s.questions.every(isValidTraceQuestion)) return null
-  if (typeof s.index !== 'number' || !Number.isInteger(s.index) || s.index < 0 || s.index >= ROUND_SIZE) {
-    return null
-  }
+  if (!isValidRoundIndex(s.questions.length, s.index)) return null
   const stickerId = isStickerId(s.stickerId) ? s.stickerId : undefined
   if (s.phase === 'complete' && !stickerId) return null
 
-  const q = s.questions[s.index] as TraceQuestion
-  const maxStrokes = getTraceById(q.traceId)?.strokes.length ?? 1
-  const completedStrokes =
-    typeof s.completedStrokes === 'number' &&
-    Number.isInteger(s.completedStrokes) &&
-    s.completedStrokes >= 0 &&
-    s.completedStrokes < maxStrokes
-      ? s.completedStrokes
-      : 0
+  let completedStrokes = 0
+  if (s.questions.length > 0) {
+    const q = s.questions[s.index] as TraceQuestion
+    const maxStrokes = getTraceById(q.traceId)?.strokes.length ?? 1
+    if (
+      typeof s.completedStrokes === 'number' &&
+      Number.isInteger(s.completedStrokes) &&
+      s.completedStrokes >= 0 &&
+      s.completedStrokes < maxStrokes
+    ) {
+      completedStrokes = s.completedStrokes
+    }
+  }
 
   return {
     phase: s.phase,
@@ -205,6 +225,7 @@ function parseTraceSnapshot(raw: unknown): TraceSnapshot | null {
     index: s.index,
     completedStrokes,
     stickerId,
+    reviewAllRound: s.reviewAllRound ? true : undefined,
   }
 }
 
@@ -217,6 +238,30 @@ function parseReviewIds(raw: unknown): string[] {
       seen.add(item)
       out.push(item)
       if (out.length >= MAX_REVIEW_IDS) break
+    }
+  }
+  return out
+}
+
+function parseMasteredIds(raw: unknown): string[] {
+  if (!Array.isArray(raw)) return []
+  const seen = new Set<string>()
+  const out: string[] = []
+  for (const item of raw) {
+    if (isLearnableId(item) && !seen.has(item)) {
+      seen.add(item)
+      out.push(item)
+    }
+  }
+  return out
+}
+
+function parseCorrectStreaks(raw: unknown): Record<string, number> {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return {}
+  const out: Record<string, number> = {}
+  for (const [key, val] of Object.entries(raw as Record<string, unknown>)) {
+    if (isLearnableId(key) && typeof val === 'number' && Number.isInteger(val) && val > 0) {
+      out[key] = Math.min(99, val)
     }
   }
   return out
@@ -244,6 +289,9 @@ export function loadState(storage: Pick<Storage, 'getItem'>): {
     const sand = parseSimpleHintSnapshot(parsed.sand, isValidSandQuestion)
     const fish = parseSimpleHintSnapshot(parsed.fish, isValidFishQuestion)
     const market = parseMarketSnapshot(parsed.market)
+    const masteredIds = parseMasteredIds(parsed.masteredIds)
+    const masteredSet = new Set(masteredIds)
+    const reviewIds = parseReviewIds(parsed.reviewIds).filter((id) => !masteredSet.has(id))
 
     const unlockedStickers = resolveUnlockedStickers({
       saved: parseUnlockedStickers(parsed.unlockedStickers),
@@ -263,11 +311,12 @@ export function loadState(storage: Pick<Storage, 'getItem'>): {
         showPinyin: typeof parsed.showPinyin === 'boolean' ? parsed.showPinyin : true,
         soundEnabled: typeof parsed.soundEnabled === 'boolean' ? parsed.soundEnabled : true,
         bankScope: isBankScope(parsed.bankScope) ? parsed.bankScope : 'tier1',
-        // 若旧存档停在已下线的玩法上，自动安全回退到首个玩法「🪄 萤火虫」
         activePlay: isPlayKind(parsed.activePlay) ? parsed.activePlay : 'trace',
         stickerBag,
         unlockedStickers,
-        reviewIds: parseReviewIds(parsed.reviewIds),
+        reviewIds,
+        masteredIds,
+        correctStreaks: parseCorrectStreaks(parsed.correctStreaks),
         trace,
         picto,
         sand,

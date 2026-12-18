@@ -94,4 +94,50 @@ describe('一起认 app UI flows', () => {
 
     unmount()
   })
+
+  it('opens mastered-words sub-view from Settings, filters tabs, and immediately excludes toggled char on return', async () => {
+    globalThis.fetch = vi.fn().mockResolvedValue(
+      new Response(
+        JSON.stringify([{ id: 'v0.3.0', version: '0.3.0', date: '2026-12-18', summary: 'mastered' }]),
+        { status: 200, headers: { 'Content-Type': 'application/json' } },
+      ),
+    ) as typeof fetch
+    const { container, session, unmount } = mountApp()
+    await nextTick()
+
+    const initialTraceId = session.traceQuestion.value!.traceId
+    // 预设该字已连对 3 次，验证小星星建议区出现
+    session.state.correctStreaks[initialTraceId] = 3
+
+    // 打开设置 -> 进入「已学会的字」子页
+    ;(container.querySelector('[data-open-settings]') as HTMLButtonElement).click()
+    await nextTick()
+    expect(container.querySelector('[data-open-mastered]')).not.toBeNull()
+    ;(container.querySelector('[data-open-mastered]') as HTMLButtonElement).click()
+    await nextTick()
+
+    expect(container.querySelector('[data-mastered-view]')).not.toBeNull()
+    expect(container.querySelectorAll('[data-master-tile]').length).toBe(64)
+    expect(container.querySelector('[data-master-suggest-box]')).not.toBeNull()
+
+    // 点选当前在学字标为已学会
+    ;(container.querySelector(`[data-master-tile="${initialTraceId}"]`) as HTMLButtonElement).click()
+    await nextTick()
+
+    // 切到「已学会」筛选，只显示刚勾中的 1 个字
+    ;(container.querySelector('[data-master-filter="mastered"]') as HTMLButtonElement).click()
+    await nextTick()
+    expect(container.querySelectorAll('[data-master-tile]').length).toBe(1)
+
+    // 返回设置 -> 返回游戏，该字已立即从当前局移除
+    ;(container.querySelector('[data-mastered-back]') as HTMLButtonElement).click()
+    await nextTick()
+    expect(container.querySelector('[data-settings-view]')).not.toBeNull()
+    expect(container.querySelector('[data-mastered-summary]')?.textContent).toContain('1 / 64')
+    ;(container.querySelector('[data-settings-back]') as HTMLButtonElement).click()
+    await nextTick()
+
+    expect(session.state.trace!.questions.some((q) => q.traceId === initialTraceId)).toBe(false)
+    unmount()
+  })
 })

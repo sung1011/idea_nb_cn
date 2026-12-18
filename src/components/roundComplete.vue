@@ -17,7 +17,7 @@ const emit = defineEmits<{
 
 <template>
   <section class="complete">
-    <p class="cheer">十题全过关！点贴纸听一听</p>
+    <p class="cheer">这一轮全过关！点贴纸听一听</p>
     <sticker-card
       :sticker-id="stickerId"
       :show-pinyin="showPinyin"

@@ -1,7 +1,12 @@
 import { computed, reactive } from 'vue'
-import { getHanziById, type BankScope, type HanziEntry } from '../data/hanziBank'
-import { getMarketPhraseById, type MarketPhrase } from '../data/marketPhrases'
-import { getTraceById, type TraceEntry } from '../data/traceBank'
+import { getHanziById, hanziForScope, pictoHanziPool, type BankScope, type HanziEntry } from '../data/hanziBank'
+import { getMarketPhraseById, MARKET_PHRASES, type MarketPhrase } from '../data/marketPhrases'
+import {
+  ALL_LEARNABLE_CHARS,
+  isLearnableId,
+  SUGGEST_MASTERED_STREAK,
+} from '../data/masteryCatalog'
+import { getTraceById, TRACE_BANK, type TraceEntry } from '../data/traceBank'
 import { clearAcked } from '../logic/appVersion'
 import { buildFishRound, type FishQuestion } from '../logic/fishProblem'
 import {
@@ -83,12 +88,16 @@ export function createAppSession(deps: SessionDeps = {}) {
     stickerBag: loaded.state.stickerBag as StickerBag,
     unlockedStickers: loaded.state.unlockedStickers as StickerId[],
     reviewIds: loaded.state.reviewIds as string[],
+    masteredIds: loaded.state.masteredIds as string[],
+    correctStreaks: { ...loaded.state.correctStreaks } as Record<string, number>,
     trace: loaded.state.trace as TraceSnapshot | null,
     picto: loaded.state.picto as PictoSnapshot | null,
     sand: loaded.state.sand as SandSnapshot | null,
     fish: loaded.state.fish as FishSnapshot | null,
     market: loaded.state.market as MarketSnapshot | null,
     settingsOpen: false,
+    masteredViewOpen: false,
+    masteredReturnTo: 'settings' as 'settings' | 'game',
     albumOpen: false,
     resetConfirming: false,
     storageMessage: loaded.message,
@@ -141,6 +150,18 @@ export function createAppSession(deps: SessionDeps = {}) {
     refreshVoiceLabel()
   }
 
+  function bumpStreak(id: string) {
+    if (!isLearnableId(id)) return
+    state.correctStreaks[id] = Math.min(99, (state.correctStreaks[id] ?? 0) + 1)
+  }
+
+  function resetStreak(id: string) {
+    if (!isLearnableId(id)) return
+    if (state.correctStreaks[id]) {
+      delete state.correctStreaks[id]
+    }
+  }
+
   function cloneSimpleSnap<Q extends { targetId: string; optionIds: string[] }>(
     snap: {
       phase: 'play' | 'complete'
@@ -148,6 +169,7 @@ export function createAppSession(deps: SessionDeps = {}) {
       index: number
       hintShown: boolean
       stickerId?: StickerId
+      reviewAllRound?: boolean
     } | null,
   ) {
     if (!snap) return null
@@ -160,6 +182,7 @@ export function createAppSession(deps: SessionDeps = {}) {
       index: snap.index,
       hintShown: snap.hintShown,
       stickerId: snap.stickerId,
+      reviewAllRound: snap.reviewAllRound,
     }
   }
 
@@ -174,6 +197,8 @@ export function createAppSession(deps: SessionDeps = {}) {
       stickerBag: { order: state.stickerBag.order.slice(), next: state.stickerBag.next },
       unlockedStickers: state.unlockedStickers.slice(),
       reviewIds: state.reviewIds.slice(),
+      masteredIds: state.masteredIds.slice(),
+      correctStreaks: { ...state.correctStreaks },
       trace: state.trace
         ? {
             phase: state.trace.phase,
@@ -181,6 +206,7 @@ export function createAppSession(deps: SessionDeps = {}) {
             index: state.trace.index,
             completedStrokes: state.trace.completedStrokes,
             stickerId: state.trace.stickerId,
+            reviewAllRound: state.trace.reviewAllRound,
           }
         : null,
       picto: state.picto
@@ -193,6 +219,7 @@ export function createAppSession(deps: SessionDeps = {}) {
             index: state.picto.index,
             morphShown: state.picto.morphShown,
             stickerId: state.picto.stickerId,
+            reviewAllRound: state.picto.reviewAllRound,
           }
         : null,
       sand: cloneSimpleSnap(state.sand),
@@ -208,6 +235,7 @@ export function createAppSession(deps: SessionDeps = {}) {
             basket: [state.market.basket[0], state.market.basket[1]],
             hintShown: state.market.hintShown,
             stickerId: state.market.stickerId,
+            reviewAllRound: state.market.reviewAllRound,
           }
         : null,
     }
@@ -215,70 +243,80 @@ export function createAppSession(deps: SessionDeps = {}) {
   }
 
   // ===== Snapshot factories =====
-  function createTraceSnapshot(): TraceSnapshot {
+  function createTraceSnapshot(ignoreMastered = false): TraceSnapshot {
     return {
       phase: 'play',
       questions: buildTraceRound({
+        masteredIds: ignoreMastered ? [] : state.masteredIds,
         count: ROUND_SIZE,
         rng,
       }),
       index: 0,
       completedStrokes: 0,
+      reviewAllRound: ignoreMastered ? true : undefined,
     }
   }
 
-  function createPictoSnapshot(): PictoSnapshot {
+  function createPictoSnapshot(ignoreMastered = false): PictoSnapshot {
     return {
       phase: 'play',
       questions: buildPictoRound({
         reviewIds: state.reviewIds,
+        masteredIds: ignoreMastered ? [] : state.masteredIds,
         count: ROUND_SIZE,
         rng,
       }),
       index: 0,
       morphShown: false,
+      reviewAllRound: ignoreMastered ? true : undefined,
     }
   }
 
-  function createSandSnapshot(): SandSnapshot {
+  function createSandSnapshot(ignoreMastered = false): SandSnapshot {
     return {
       phase: 'play',
       questions: buildSandRound({
         scope: state.bankScope,
         reviewIds: state.reviewIds,
+        masteredIds: ignoreMastered ? [] : state.masteredIds,
         count: ROUND_SIZE,
         rng,
       }),
       index: 0,
       hintShown: false,
+      reviewAllRound: ignoreMastered ? true : undefined,
     }
   }
 
-  function createFishSnapshot(): FishSnapshot {
+  function createFishSnapshot(ignoreMastered = false): FishSnapshot {
     return {
       phase: 'play',
       questions: buildFishRound({
         scope: state.bankScope,
         reviewIds: state.reviewIds,
+        masteredIds: ignoreMastered ? [] : state.masteredIds,
         count: ROUND_SIZE,
         rng,
       }),
       index: 0,
       hintShown: false,
+      reviewAllRound: ignoreMastered ? true : undefined,
     }
   }
 
-  function createMarketSnapshot(): MarketSnapshot {
+  function createMarketSnapshot(ignoreMastered = false): MarketSnapshot {
     return {
       phase: 'play',
       questions: buildMarketRound({
         reviewIds: state.reviewIds,
+        masteredIds: ignoreMastered ? [] : state.masteredIds,
         count: ROUND_SIZE,
         rng,
       }),
       index: 0,
       basket: [null, null],
       hintShown: false,
+      reviewAllRound: ignoreMastered ? true : undefined,
     }
   }
 
@@ -298,6 +336,79 @@ export function createAppSession(deps: SessionDeps = {}) {
     } else if (play === 'market' && !state.market) {
       state.market = createMarketSnapshot()
       persist()
+    }
+  }
+
+  /**
+   * 勾选/取消「已学会的字」后立即生效：
+   * 只刷新受影响的未完成局（包含新毕业字、原本为空但现在放回字、或原短局放回更多字），
+   * 已完成局与贴纸保持原样，未受影响的进行中局进度也保持原样。
+   */
+  function syncInProgressRoundsWithMastered() {
+    const masteredSet = new Set(state.masteredIds)
+    state.reviewIds = state.reviewIds.filter((id) => !masteredSet.has(id))
+
+    const traceEligible = TRACE_BANK.filter((e) => !masteredSet.has(e.id)).length
+    if (state.trace && state.trace.phase === 'play' && !state.trace.reviewAllRound) {
+      const hasMastered = state.trace.questions
+        .slice(state.trace.index)
+        .some((q) => masteredSet.has(q.traceId))
+      const canExpand =
+        state.trace.questions.length < Math.min(ROUND_SIZE, traceEligible)
+      if (hasMastered || canExpand) {
+        state.trace = createTraceSnapshot()
+      }
+    }
+
+    const pictoEligible = pictoHanziPool().filter((e) => !masteredSet.has(e.id)).length
+    if (state.picto && state.picto.phase === 'play' && !state.picto.reviewAllRound) {
+      const hasMastered = state.picto.questions
+        .slice(state.picto.index)
+        .some((q) => masteredSet.has(q.targetId))
+      const canExpand =
+        state.picto.questions.length < Math.min(ROUND_SIZE, pictoEligible)
+      if (hasMastered || canExpand) {
+        state.picto = createPictoSnapshot()
+      }
+    }
+
+    const scopeEligible = hanziForScope(state.bankScope).filter((e) => !masteredSet.has(e.id)).length
+    if (state.sand && state.sand.phase === 'play' && !state.sand.reviewAllRound) {
+      const hasMastered = state.sand.questions
+        .slice(state.sand.index)
+        .some((q) => masteredSet.has(q.targetId))
+      const canExpand =
+        state.sand.questions.length < Math.min(ROUND_SIZE, scopeEligible)
+      if (hasMastered || canExpand) {
+        state.sand = createSandSnapshot()
+      }
+    }
+
+    if (state.fish && state.fish.phase === 'play' && !state.fish.reviewAllRound) {
+      const hasMastered = state.fish.questions
+        .slice(state.fish.index)
+        .some((q) => masteredSet.has(q.targetId))
+      const canExpand =
+        state.fish.questions.length < Math.min(ROUND_SIZE, scopeEligible)
+      if (hasMastered || canExpand) {
+        state.fish = createFishSnapshot()
+      }
+    }
+
+    const marketEligible = MARKET_PHRASES.filter(
+      (p) => !masteredSet.has(p.hanziIds[0]) || !masteredSet.has(p.hanziIds[1]),
+    ).length
+    if (state.market && state.market.phase === 'play' && !state.market.reviewAllRound) {
+      const hasMastered = state.market.questions.slice(state.market.index).some((q) => {
+        const phrase = getMarketPhraseById(q.phraseId)
+        if (!phrase) return true
+        return masteredSet.has(phrase.hanziIds[0]) && masteredSet.has(phrase.hanziIds[1])
+      })
+      const canExpand =
+        state.market.questions.length < Math.min(ROUND_SIZE, marketEligible)
+      if (hasMastered || canExpand) {
+        state.market = createMarketSnapshot()
+      }
     }
   }
 
@@ -349,10 +460,24 @@ export function createAppSession(deps: SessionDeps = {}) {
 
   const currentPhase = computed<'play' | 'complete'>(() => activeSnapshot()?.phase ?? 'play')
   const currentStickerId = computed<StickerId | undefined>(() => activeSnapshot()?.stickerId)
+  const currentPlayAllMastered = computed<boolean>(() => {
+    const snap = activeSnapshot()
+    return Boolean(snap && snap.phase === 'play' && snap.questions.length === 0)
+  })
+
+  const suggestedMasteredIds = computed<string[]>(() => {
+    const masteredSet = new Set(state.masteredIds)
+    return ALL_LEARNABLE_CHARS.filter(
+      (item) =>
+        !masteredSet.has(item.id) &&
+        (state.correctStreaks[item.id] ?? 0) >= SUGGEST_MASTERED_STREAK,
+    ).map((item) => item.id)
+  })
 
   // ===== Speech helpers =====
   function speakCurrentPrompt(force = false) {
-    if (state.settingsOpen || state.albumOpen) return
+    if (state.settingsOpen || state.masteredViewOpen || state.albumOpen) return
+    if (currentPlayAllMastered.value) return
     if (force) unlockAudio()
     let spoke = false
     if (state.activePlay === 'trace' && traceEntry.value) {
@@ -433,6 +558,7 @@ export function createAppSession(deps: SessionDeps = {}) {
     if (hanziId === target.id) {
       state.busy = true
       state.reviewIds = clearMasteredHanzi(state.reviewIds, target.id)
+      bumpStreak(target.id)
       state.feedback = {
         mood: 'correct',
         pickedId: hanziId,
@@ -468,6 +594,7 @@ export function createAppSession(deps: SessionDeps = {}) {
 
     state.busy = true
     state.reviewIds = recordWrongHanzi(state.reviewIds, target.id)
+    resetStreak(target.id)
     state.feedback = {
       mood: 'wrong',
       pickedId: hanziId,
@@ -525,6 +652,7 @@ export function createAppSession(deps: SessionDeps = {}) {
     }
 
     snap.completedStrokes = entry.strokes.length
+    bumpStreak(entry.id)
     state.busy = true
     state.feedback = {
       mood: 'correct',
@@ -605,6 +733,7 @@ export function createAppSession(deps: SessionDeps = {}) {
     if (hanziId === target.id) {
       state.busy = true
       state.reviewIds = clearMasteredHanzi(state.reviewIds, target.id)
+      bumpStreak(target.id)
       state.feedback = {
         mood: 'correct',
         pickedId: hanziId,
@@ -640,6 +769,7 @@ export function createAppSession(deps: SessionDeps = {}) {
 
     state.busy = true
     state.reviewIds = recordWrongHanzi(state.reviewIds, target.id)
+    resetStreak(target.id)
     state.feedback = {
       mood: 'wrong',
       pickedId: hanziId,
@@ -765,6 +895,8 @@ export function createAppSession(deps: SessionDeps = {}) {
         clearMasteredHanzi(state.reviewIds, phrase.hanziIds[0]),
         phrase.hanziIds[1],
       )
+      bumpStreak(phrase.hanziIds[0])
+      bumpStreak(phrase.hanziIds[1])
       state.feedback = {
         mood: 'correct',
         pickedId: phrase.id,
@@ -804,7 +936,10 @@ export function createAppSession(deps: SessionDeps = {}) {
     const secondTarget = getHanziById(phrase.hanziIds[1])
     for (const slotIdx of result.wrongSlots) {
       const targetId = phrase.hanziIds[slotIdx]
-      if (targetId) state.reviewIds = recordWrongHanzi(state.reviewIds, targetId)
+      if (targetId) {
+        state.reviewIds = recordWrongHanzi(state.reviewIds, targetId)
+        resetStreak(targetId)
+      }
     }
 
     let note = '再检查一下篮子里的字牌哦'
@@ -840,6 +975,86 @@ export function createAppSession(deps: SessionDeps = {}) {
     }, 1050)
   }
 
+  // ===== Mastered characters management =====
+  function openMasteredView(returnTo: 'settings' | 'game' = 'settings') {
+    unlockAudio()
+    clearPendingTimer()
+    clearFeedback()
+    speech.cancel()
+    sound.play('tap')
+    state.albumOpen = false
+    state.resetConfirming = false
+    state.masteredReturnTo = returnTo
+    state.masteredViewOpen = true
+  }
+
+  function closeMasteredView() {
+    unlockAudio()
+    sound.play('tap')
+    state.masteredViewOpen = false
+    if (state.masteredReturnTo === 'settings') {
+      state.settingsOpen = true
+    } else {
+      state.settingsOpen = false
+    }
+  }
+
+  function toggleMastered(id: string) {
+    unlockAudio()
+    if (!isLearnableId(id)) return
+    const exists = state.masteredIds.includes(id)
+    if (exists) {
+      state.masteredIds = state.masteredIds.filter((item) => item !== id)
+      sound.play('tap')
+    } else {
+      state.masteredIds = [...state.masteredIds, id]
+      sound.play('pop')
+    }
+    syncInProgressRoundsWithMastered()
+    persist()
+  }
+
+  function markMasteredBatch(ids: readonly string[]) {
+    unlockAudio()
+    const nextSet = new Set(state.masteredIds)
+    let changed = false
+    for (const id of ids) {
+      if (isLearnableId(id) && !nextSet.has(id)) {
+        nextSet.add(id)
+        changed = true
+      }
+    }
+    if (!changed) return
+    state.masteredIds = Array.from(nextSet)
+    sound.play('correct')
+    syncInProgressRoundsWithMastered()
+    persist()
+  }
+
+  function clearAllMastered() {
+    unlockAudio()
+    if (state.masteredIds.length === 0) return
+    state.masteredIds = []
+    sound.play('tap')
+    syncInProgressRoundsWithMastered()
+    persist()
+  }
+
+  function startReviewAllRound() {
+    unlockAudio()
+    clearPendingTimer()
+    clearFeedback()
+    sound.play('pop')
+    state.promptHeard = false
+    if (state.activePlay === 'trace') state.trace = createTraceSnapshot(true)
+    else if (state.activePlay === 'picto') state.picto = createPictoSnapshot(true)
+    else if (state.activePlay === 'sand') state.sand = createSandSnapshot(true)
+    else if (state.activePlay === 'fish') state.fish = createFishSnapshot(true)
+    else state.market = createMarketSnapshot(true)
+    persist()
+    speakCurrentPrompt(false)
+  }
+
   // ===== Navigation & Settings =====
   function switchPlay(next: PlayKind) {
     unlockAudio()
@@ -851,7 +1066,7 @@ export function createAppSession(deps: SessionDeps = {}) {
     state.promptHeard = false
     ensurePlaySnapshot(next)
     persist()
-    if (currentPhase.value === 'play') {
+    if (currentPhase.value === 'play' && !currentPlayAllMastered.value) {
       speakCurrentPrompt(false)
     } else {
       speech.cancel()
@@ -870,7 +1085,9 @@ export function createAppSession(deps: SessionDeps = {}) {
     else if (state.activePlay === 'fish') state.fish = createFishSnapshot()
     else state.market = createMarketSnapshot()
     persist()
-    speakCurrentPrompt(false)
+    if (!currentPlayAllMastered.value) {
+      speakCurrentPrompt(false)
+    }
   }
 
   function openSettings() {
@@ -880,6 +1097,7 @@ export function createAppSession(deps: SessionDeps = {}) {
     speech.cancel()
     sound.play('tap')
     state.albumOpen = false
+    state.masteredViewOpen = false
     state.resetConfirming = false
     state.settingsOpen = true
   }
@@ -888,6 +1106,7 @@ export function createAppSession(deps: SessionDeps = {}) {
     unlockAudio()
     sound.play('tap')
     state.resetConfirming = false
+    state.masteredViewOpen = false
     state.settingsOpen = false
   }
 
@@ -927,6 +1146,13 @@ export function createAppSession(deps: SessionDeps = {}) {
     if (state.bankScope === scope) return
     sound.play('tap')
     state.bankScope = scope
+    // 若挖沙宝/钓字鱼之前因为旧范围全部学会而处于空题状态，放宽范围后自动补出新局
+    if (state.sand && state.sand.phase === 'play' && state.sand.questions.length === 0) {
+      state.sand = createSandSnapshot()
+    }
+    if (state.fish && state.fish.phase === 'play' && state.fish.questions.length === 0) {
+      state.fish = createFishSnapshot()
+    }
     persist()
   }
 
@@ -957,12 +1183,15 @@ export function createAppSession(deps: SessionDeps = {}) {
     state.stickerBag = emptyStickerBag()
     state.unlockedStickers = []
     state.reviewIds = []
+    state.masteredIds = []
+    state.correctStreaks = {}
     state.trace = createTraceSnapshot()
     state.picto = null
     state.sand = null
     state.fish = null
     state.market = null
     state.resetConfirming = false
+    state.masteredViewOpen = false
     state.settingsOpen = false
     state.albumOpen = false
     state.promptHeard = false
@@ -972,6 +1201,10 @@ export function createAppSession(deps: SessionDeps = {}) {
 
   function handleKeydown(event: KeyboardEvent) {
     unlockAudio()
+    if (state.masteredViewOpen) {
+      if (event.key === 'Escape') closeMasteredView()
+      return
+    }
     if (state.settingsOpen) {
       if (event.key === 'Escape') closeSettings()
       return
@@ -980,6 +1213,7 @@ export function createAppSession(deps: SessionDeps = {}) {
       if (event.key === 'Escape') closeAlbum()
       return
     }
+    if (currentPlayAllMastered.value) return
     if (currentPhase.value === 'complete') {
       if (event.key === 'Enter') {
         event.preventDefault()
@@ -1051,6 +1285,8 @@ export function createAppSession(deps: SessionDeps = {}) {
     marketPhrase,
     currentPhase,
     currentStickerId,
+    currentPlayAllMastered,
+    suggestedMasteredIds,
     unlockAudio,
     testAudio,
     speakCurrentPrompt,
@@ -1070,6 +1306,12 @@ export function createAppSession(deps: SessionDeps = {}) {
     tapShelfTile,
     removeBasketSlot,
     submitMarketBasket,
+    openMasteredView,
+    closeMasteredView,
+    toggleMastered,
+    markMasteredBatch,
+    clearAllMastered,
+    startReviewAllRound,
     switchPlay,
     playAgain,
     openSettings,
