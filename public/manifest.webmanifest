@@ -6,8 +6,8 @@
   "display": "standalone",
   "start_url": "/idea_nb_cn/",
   "scope": "/idea_nb_cn/",
-  "theme_color": "#fff4e4",
-  "background_color": "#fff4e4",
+  "theme_color": "#eef5f0",
+  "background_color": "#eef5f0",
   "icons": [
     {
       "src": "/idea_nb_cn/icons/icon-192.png",

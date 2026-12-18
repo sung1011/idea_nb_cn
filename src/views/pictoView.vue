@@ -137,23 +137,18 @@ const options = computed<HanziEntry[]>(() =>
   justify-items: center;
   gap: 10px;
   padding: 14px 14px 12px;
-  border: 3px solid var(--line);
+  border: 2px solid #a7c6bc;
   border-radius: 36px 36px 24px 24px;
   background:
-    repeating-linear-gradient(
-      90deg,
-      rgba(176, 127, 74, 0.08) 0px,
-      rgba(176, 127, 74, 0.08) 2px,
-      transparent 2px,
-      transparent 16px
-    ),
-    linear-gradient(180deg, #f8e4c1 0%, #e7c593 100%);
+    radial-gradient(ellipse 80% 48% at 50% 0%, rgba(255, 255, 255, 0.72) 0%, transparent 70%),
+    linear-gradient(180deg, #e7f3ee 0%, #cfe4dc 100%);
   box-shadow: var(--bevel-wood);
 }
 
 .window-frame.solved {
+  border-color: var(--teal);
   box-shadow:
-    0 0 0 4px rgba(62, 184, 169, 0.55),
+    0 0 0 4px rgba(72, 169, 155, 0.32),
     var(--bevel-wood);
 }
 
@@ -165,12 +160,12 @@ const options = computed<HanziEntry[]>(() =>
   display: grid;
   place-items: center;
   padding: 12px;
-  border: 3px solid var(--line);
-  border-radius: 999px 999px 28px 28px;
-  background: radial-gradient(circle at 50% 38%, #fffef9 0%, #fff3dc 72%, #f8e4be 100%);
+  border: 2.2px solid #96b8ae;
+  border-radius: 999px 999px 26px 26px;
+  background: radial-gradient(circle at 50% 38%, #fffefb 0%, #f8f7ef 74%, #edf4ef 100%);
   box-shadow:
-    inset 0 4px 10px rgba(156, 111, 65, 0.18),
-    0 3px 0 rgba(255, 255, 255, 0.72);
+    inset 0 4px 12px rgba(55, 96, 89, 0.12),
+    0 2px 0 rgba(255, 255, 255, 0.85);
 }
 
 .window-pane:active {
@@ -186,16 +181,17 @@ const options = computed<HanziEntry[]>(() =>
   position: absolute;
   bottom: 10px;
   right: 12px;
-  width: 38px;
-  height: 38px;
+  width: 36px;
+  height: 36px;
   display: grid;
   place-items: center;
   border-radius: 50%;
-  border: 2.5px solid var(--line);
-  background: #2a9d8f;
+  border: 2px solid #1d645b;
+  background: var(--teal);
   color: #fffdf8;
-  font-size: 1.35rem;
+  font-size: 1.3rem;
   font-weight: 900;
+  box-shadow: 0 3px 8px rgba(29, 100, 91, 0.28);
 }
 
 .window-sill {
@@ -213,14 +209,13 @@ const options = computed<HanziEntry[]>(() =>
   gap: 6px;
   min-height: 44px;
   padding: 6px 16px 8px;
-  border: 2.5px solid var(--line);
+  border: 1.8px solid var(--line-paper);
   border-radius: 999px;
-  background: linear-gradient(180deg, #fffdf9 0%, #f7e6cb 100%);
-  box-shadow:
-    inset 0 2px 0 #ffffff,
-    0 3px 0 #9f7952;
-  font-size: 0.95rem;
+  background: linear-gradient(180deg, #fffefb 0%, #f1f7f4 100%);
+  box-shadow: var(--bevel-paper);
+  font-size: 0.94rem;
   font-weight: 800;
+  color: var(--ink);
 }
 
 .pill-btn:active {
@@ -228,7 +223,8 @@ const options = computed<HanziEntry[]>(() =>
 }
 
 .morph-pill.active {
-  background: linear-gradient(180deg, #3eb8a9 0%, #269284 100%);
+  border-color: #1f6f64;
+  background: linear-gradient(180deg, #43a496 0%, #2b8679 100%);
   color: #fffdf8;
   box-shadow: var(--bevel-teal);
 }
@@ -239,23 +235,23 @@ const options = computed<HanziEntry[]>(() =>
   padding: 6px 14px;
   border-radius: 16px;
   text-align: center;
-  font-size: 0.93rem;
+  font-size: 0.92rem;
   font-weight: 800;
   color: var(--muted);
-  background: rgba(255, 253, 248, 0.78);
-  border: 2px solid rgba(59, 42, 26, 0.14);
+  background: rgba(252, 251, 246, 0.86);
+  border: 1.5px solid var(--line-soft);
 }
 
 .story-bar.correct {
   color: var(--teal-dark);
-  background: #e1f8f4;
+  background: var(--teal-wash);
   border-color: var(--teal);
 }
 
 .story-bar.wrong {
-  color: var(--coral-dark);
-  background: #ffefe8;
-  border-color: var(--coral);
+  color: var(--vermilion-dark);
+  background: var(--vermilion-wash);
+  border-color: var(--vermilion);
 }
 
 .tile-grid {
@@ -269,31 +265,37 @@ const options = computed<HanziEntry[]>(() =>
   place-items: center;
   min-height: 112px;
   padding: 10px;
-  border: 3px solid var(--line);
-  border-radius: 24px;
+  border: 2px solid var(--line-paper);
+  border-radius: 22px;
   background:
-    linear-gradient(180deg, #fffdf8 0%, #f9ebd3 78%, #eed5ae 100%);
-  box-shadow: var(--bevel-wood);
+    var(--mizige-bg),
+    linear-gradient(180deg, #fffefb 0%, #f6f6ee 100%);
+  box-shadow: var(--bevel-paper);
 }
 
 .wood-tile:active:not(:disabled) {
   transform: translateY(3px);
   box-shadow:
-    inset 0 2px 0 rgba(255, 253, 248, 0.7),
-    0 2px 0 #9c6f41;
+    inset 0 1px 0 rgba(255, 255, 255, 0.8),
+    0 1px 0 #bfd3cc;
 }
 
 .wood-tile.correct {
-  background: linear-gradient(180deg, #e7fbf7 0%, #b9efe5 100%);
-  border-color: var(--teal-dark);
+  background:
+    var(--mizige-bg),
+    linear-gradient(180deg, #eefbf8 0%, #d1f0e8 100%);
+  border-color: var(--teal);
   box-shadow:
-    0 0 0 3px rgba(62, 184, 169, 0.45),
-    0 5px 0 #1b6b61;
+    0 0 0 3px rgba(72, 169, 155, 0.36),
+    0 4px 0 #1f6f64;
   animation: tile-hop 0.48s cubic-bezier(0.22, 1.35, 0.36, 1);
 }
 
 .wood-tile.wrong {
-  background: linear-gradient(180deg, #fff5f0 0%, #fbdad0 100%);
+  background:
+    var(--mizige-bg),
+    linear-gradient(180deg, #fff6f4 0%, #fbdcd6 100%);
+  border-color: var(--vermilion);
   animation: tile-shake 0.45s ease;
 }
 
@@ -302,7 +304,7 @@ const options = computed<HanziEntry[]>(() =>
     transform: scale(1);
   }
   50% {
-    transform: scale(1.07) translateY(-4px);
+    transform: scale(1.06) translateY(-4px);
   }
   100% {
     transform: scale(1);

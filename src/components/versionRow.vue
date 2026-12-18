@@ -22,12 +22,12 @@ defineProps<{
 <style scoped>
 .row {
   padding: 11px 14px;
-  border: 2.5px solid var(--line);
-  border-radius: 18px;
-  background: linear-gradient(180deg, #fffdf9 0%, #f8ebd5 100%);
+  border: 1.6px solid var(--line-paper);
+  border-radius: 16px;
+  background: linear-gradient(180deg, #fffefb 0%, #f4f8f5 100%);
   box-shadow:
-    inset 0 2px 0 #ffffff,
-    0 3px 0 #b18b62;
+    inset 0 1px 0 #ffffff,
+    0 2px 8px rgba(34, 62, 58, 0.05);
 }
 
 .meta {
@@ -41,24 +41,24 @@ defineProps<{
 .ver {
   padding: 1px 8px;
   border-radius: 999px;
-  background: rgba(42, 157, 143, 0.16);
+  background: var(--teal-wash);
   color: var(--teal-dark);
-  font-size: 0.92rem;
+  font-size: 0.9rem;
   font-weight: 800;
 }
 
 .date {
   color: var(--muted);
-  font-size: 0.85rem;
+  font-size: 0.84rem;
   font-weight: 700;
 }
 
 .summary,
 .bullets {
   margin: 0;
-  font-size: 0.95rem;
+  font-size: 0.92rem;
   font-weight: 650;
-  line-height: 1.4;
+  line-height: 1.45;
 }
 
 .bullets {

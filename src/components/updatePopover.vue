@@ -48,13 +48,13 @@ const emit = defineEmits<{
   overflow: auto;
   overscroll-behavior: contain;
   padding: 10px;
-  border: 2.5px solid var(--line);
+  border: 1.8px solid #96b9ae;
   border-radius: 20px;
-  background: linear-gradient(180deg, #fffdf9 0%, #f8ead3 100%);
+  background: linear-gradient(180deg, #fffefb 0%, #edf6f2 100%);
   box-shadow:
-    inset 0 2px 0 #ffffff,
-    0 5px 0 #9f7952,
-    0 14px 28px rgba(59, 42, 26, 0.22);
+    inset 0 1px 0 #ffffff,
+    0 5px 0 #8fb3a7,
+    0 14px 28px rgba(34, 62, 58, 0.18);
 }
 
 .sticky {
@@ -68,11 +68,11 @@ const emit = defineEmits<{
 .action {
   min-height: 44px;
   width: 100%;
-  padding: 6px 12px 8px;
-  border: 2.5px solid var(--line);
+  padding: 6px 12px 7px;
+  border: 1.8px solid #1f6f64;
   border-radius: 14px;
   font-weight: 800;
-  background: linear-gradient(180deg, #3bb8a8 0%, #269284 100%);
+  background: linear-gradient(180deg, #43a496 0%, #2b8679 100%);
   color: #fffdf8;
   box-shadow: var(--bevel-teal);
 }

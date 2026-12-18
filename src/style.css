@@ -1,42 +1,93 @@
 :root {
   color-scheme: light;
-  --bg: #fff4e4;
-  --ink: #3b2a1a;
-  --paper: #fffdf8;
-  --cream-mid: #faeedc;
-  --cream-deep: #e8cfa9;
-  --wood-light: #f8e7cc;
-  --wood-mid: #ead0a8;
-  --wood-dark: #c89b68;
-  --wood-edge: #9d7144;
-  --slot-bg: #ecd0a6;
-  --muted: #7d6249;
-  --teal: #2a9d8f;
-  --teal-light: #3eb8a9;
-  --teal-dark: #1b6b61;
-  --coral: #e76f51;
-  --coral-light: #f38b70;
-  --coral-dark: #b84b30;
-  --gold: #f4a261;
-  --gold-dark: #c67635;
-  --leaf: #4d9b58;
-  --leaf-dark: #2f6c39;
-  --line: #3b2a1a;
+  /* 东方绘本 · 水彩宣纸国风色板 */
+  --bg: #eef5f0;
+  --bg-deep: #e2eee7;
+  --ink: #223433;
+  --paper: #fcfbf6;
+  --paper-warm: #f6f3e8;
+  --paper-tint: #eef5f1;
+  --celadon-wash: #dff0ea;
+  --celadon-soft: #cde4dc;
+  --celadon-mid: #9fc7bc;
+  --celadon-edge: #6f9e92;
+  --muted: #5a716e;
+  --line: #496662;
+  --line-soft: rgba(52, 86, 81, 0.22);
+  --line-paper: #c4d7d0;
+  --teal: #2f8b7e;
+  --teal-light: #48a99b;
+  --teal-dark: #1d645b;
+  --teal-wash: #e1f3ef;
+  --vermilion: #d65b4a;
+  --vermilion-light: #ea7b6b;
+  --vermilion-dark: #a13a2d;
+  --vermilion-wash: #fdeee9;
+  --coral: #d65b4a;
+  --coral-light: #ea7b6b;
+  --coral-dark: #a13a2d;
+  --gold: #e6a83a;
+  --gold-light: #f9d878;
+  --gold-dark: #9c6a12;
+  --gold-wash: #fdf4db;
+  --lotus: #f2b7ba;
+  --lotus-wash: #fdf0f1;
+  --leaf: #4a9667;
+  --leaf-dark: #2c6744;
+
+  /* 纸艺与青瓷轻浮雕层级（取代厚重深棕木块阴影） */
   --bevel-paper:
-    inset 0 2px 0 #ffffff,
-    inset 0 -3px 0 #ebd6b7,
-    0 4px 0 #9f7952,
-    0 7px 14px rgba(59, 42, 26, 0.1);
+    inset 0 1px 0 rgba(255, 255, 255, 0.96),
+    inset 0 -2px 0 rgba(169, 198, 189, 0.28),
+    0 3px 0 #bfd3cc,
+    0 7px 16px rgba(34, 62, 58, 0.08);
   --bevel-wood:
-    inset 0 2px 0 rgba(255, 253, 248, 0.85),
-    inset 0 -4px 0 rgba(176, 127, 74, 0.28),
-    0 5px 0 #9c6f41,
-    0 10px 18px rgba(59, 42, 26, 0.12);
+    inset 0 1.5px 0 rgba(255, 255, 255, 0.92),
+    inset 0 -3px 0 rgba(136, 174, 163, 0.24),
+    0 4px 0 #b1cac2,
+    0 10px 22px rgba(34, 62, 58, 0.09);
   --bevel-teal:
-    inset 0 2px 0 rgba(255, 255, 255, 0.42),
-    inset 0 -3px 0 rgba(17, 71, 64, 0.28),
-    0 4px 0 #185e55,
-    0 7px 14px rgba(24, 94, 85, 0.22);
+    inset 0 1.5px 0 rgba(255, 255, 255, 0.36),
+    inset 0 -2px 0 rgba(16, 68, 61, 0.24),
+    0 3px 0 #1b5c54,
+    0 8px 16px rgba(29, 100, 91, 0.22);
+  --bevel-seal:
+    inset 0 1.5px 0 rgba(255, 255, 255, 0.34),
+    inset 0 -2px 0 rgba(120, 34, 24, 0.22),
+    0 3px 0 #953327,
+    0 7px 14px rgba(214, 91, 74, 0.24);
+
+  /* 朱红米字格宣纸纹理（字牌共用） */
+  --mizige-bg:
+    linear-gradient(
+      to right,
+      transparent calc(50% - 0.6px),
+      rgba(214, 91, 74, 0.14) calc(50% - 0.6px),
+      rgba(214, 91, 74, 0.14) calc(50% + 0.6px),
+      transparent calc(50% + 0.6px)
+    ),
+    linear-gradient(
+      to bottom,
+      transparent calc(50% - 0.6px),
+      rgba(214, 91, 74, 0.14) calc(50% - 0.6px),
+      rgba(214, 91, 74, 0.14) calc(50% + 0.6px),
+      transparent calc(50% + 0.6px)
+    ),
+    linear-gradient(
+      45deg,
+      transparent calc(50% - 0.5px),
+      rgba(214, 91, 74, 0.08) calc(50% - 0.5px),
+      rgba(214, 91, 74, 0.08) calc(50% + 0.5px),
+      transparent calc(50% + 0.5px)
+    ),
+    linear-gradient(
+      -45deg,
+      transparent calc(50% - 0.5px),
+      rgba(214, 91, 74, 0.08) calc(50% - 0.5px),
+      rgba(214, 91, 74, 0.08) calc(50% + 0.5px),
+      transparent calc(50% + 0.5px)
+    );
+
   --font-ui:
     "SF Pro Rounded",
     ui-rounded,
@@ -89,10 +140,12 @@ body,
 body {
   min-height: 100dvh;
   background:
-    radial-gradient(ellipse 65% 42% at 14% 6%, rgba(255, 224, 178, 0.65) 0%, transparent 72%),
-    radial-gradient(ellipse 58% 38% at 88% 8%, rgba(255, 208, 189, 0.48) 0%, transparent 70%),
-    radial-gradient(ellipse 70% 45% at 50% 98%, rgba(238, 209, 168, 0.42) 0%, transparent 75%),
-    linear-gradient(180deg, #fff7eb 0%, var(--bg) 52%, #fcecd6 100%);
+    radial-gradient(ellipse 68% 40% at 10% 4%, rgba(154, 206, 192, 0.42) 0%, transparent 70%),
+    radial-gradient(ellipse 52% 34% at 92% 6%, rgba(244, 198, 192, 0.34) 0%, transparent 68%),
+    radial-gradient(ellipse 56% 38% at 82% 88%, rgba(169, 212, 196, 0.32) 0%, transparent 72%),
+    radial-gradient(ellipse 62% 36% at 18% 92%, rgba(245, 224, 178, 0.28) 0%, transparent 72%),
+    linear-gradient(180deg, #f3f8f4 0%, #f6f6ee 48%, #e8f2ec 100%);
+  background-attachment: fixed;
 }
 
 button,
@@ -106,8 +159,10 @@ button {
   cursor: pointer;
   touch-action: manipulation;
   transition:
-    transform 0.1s ease,
-    box-shadow 0.1s ease,
+    transform 0.12s cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 0.14s ease,
+    background-color 0.16s ease,
+    border-color 0.16s ease,
     filter 0.15s ease;
 }
 

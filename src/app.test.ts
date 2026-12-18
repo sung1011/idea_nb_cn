@@ -51,7 +51,8 @@ describe('一起认 app UI flows', () => {
     expect(container.querySelector('[data-trace-pad]')).not.toBeNull()
     expect(container.querySelectorAll('[data-pinyin]').length).toBeGreaterThan(0)
 
-    const select = container.querySelector('[data-play-switch]') as HTMLSelectElement
+    const dock = container.querySelector('[data-play-switch]') as HTMLElement
+    expect(dock).not.toBeNull()
     expect(PLAY_OPTIONS.map((item) => item.id)).toEqual([
       'trace',
       'picto',
@@ -59,16 +60,18 @@ describe('一起认 app UI flows', () => {
       'fish',
       'market',
     ])
-    expect(select.options.length).toBe(5)
-    expect(select.options[0]?.value).toBe('trace')
-    expect(select.options[1]?.value).toBe('picto')
+    const tabs = Array.from(dock.querySelectorAll('[data-play-tab]')) as HTMLButtonElement[]
+    expect(tabs.length).toBe(5)
+    expect(tabs[0]?.dataset.playTab).toBe('trace')
+    expect(tabs[1]?.dataset.playTab).toBe('picto')
 
-    // 依次切换到全部 5 个玩法，验证都能正常挂载对应视图
+    // 依次点击全部 5 个玩法书签，验证都能正常挂载对应视图
     for (const item of PLAY_OPTIONS) {
-      select.value = item.id
-      select.dispatchEvent(new Event('change'))
+      const tab = container.querySelector(`[data-play-tab="${item.id}"]`) as HTMLButtonElement
+      tab.click()
       await nextTick()
       expect(container.querySelector(`[data-view="${item.id}"]`)).not.toBeNull()
+      expect(tab.getAttribute('aria-selected')).toBe('true')
     }
 
     // 打开设置并点击「隐藏拼音」
@@ -82,9 +85,7 @@ describe('一起认 app UI flows', () => {
     expect(container.querySelectorAll('[data-pinyin]').length).toBe(0)
 
     // 切到「魔术窗」验证无拼音渲染且「变一变」正常
-    const activeSelect = container.querySelector('[data-play-switch]') as HTMLSelectElement
-    activeSelect.value = 'picto'
-    activeSelect.dispatchEvent(new Event('change'))
+    ;(container.querySelector('[data-play-tab="picto"]') as HTMLButtonElement).click()
     await nextTick()
     expect(container.querySelector('[data-view="picto"]')).not.toBeNull()
     expect(container.querySelectorAll('[data-pinyin]').length).toBe(0)

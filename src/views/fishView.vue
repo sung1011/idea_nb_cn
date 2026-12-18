@@ -1077,23 +1077,24 @@ onUnmounted(() => {
   justify-content: space-between;
   gap: 10px;
   padding: 8px 12px;
-  border: 2.8px solid var(--line);
+  border: 1.8px solid var(--line-paper);
   border-radius: 22px;
-  background: linear-gradient(180deg, #fffdf8 0%, #f5e2c2 100%);
+  background: linear-gradient(180deg, #fffefb 0%, #eff6f2 100%);
   box-shadow: var(--bevel-wood);
 }
 
 .shoreline-bar.celebrating {
-  background: linear-gradient(180deg, #fffdf8 0%, #ddf6f1 100%);
+  border-color: var(--teal);
+  background: linear-gradient(180deg, #fffefb 0%, #ddf4ee 100%);
 }
 
 .kitten-scene-btn {
   display: grid;
   place-items: center;
   padding: 2px 4px;
-  border: 2px solid rgba(59, 42, 26, 0.14);
-  border-radius: 16px;
-  background: linear-gradient(180deg, #fffef9 0%, #f8ebd3 100%);
+  border: 1.6px solid var(--line-paper);
+  border-radius: 14px;
+  background: linear-gradient(180deg, #fffefb 0%, #edf6f2 100%);
   flex-shrink: 0;
 }
 
@@ -1102,17 +1103,17 @@ onUnmounted(() => {
 }
 
 .kitten-svg {
-  width: 98px;
-  height: 62px;
+  width: 78px;
+  height: 52px;
   display: block;
 }
 
 .shoreline-controls {
   display: flex;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   align-items: center;
   justify-content: flex-end;
-  gap: 8px;
+  gap: 6px;
   flex: 1;
   min-width: 0;
 }
@@ -1122,19 +1123,19 @@ onUnmounted(() => {
   align-items: center;
   gap: 8px;
   padding: 4px 12px 4px 4px;
-  border: 2.5px solid var(--line);
+  border: 1.8px solid #93c8be;
   border-radius: 999px;
-  background: linear-gradient(180deg, #fffdf9 0%, #e4f7f4 100%);
+  background: linear-gradient(180deg, #fffefb 0%, #e1f3ef 100%);
   box-shadow:
-    inset 0 2px 0 #ffffff,
-    0 3px 0 #1f746a;
+    inset 0 1px 0 #ffffff,
+    0 3px 0 #82b9ae;
   font-weight: 800;
   color: var(--teal-dark);
 }
 
 .speaker-btn:active {
   transform: translateY(2px);
-  box-shadow: 0 1px 0 #1f746a;
+  box-shadow: 0 1px 0 #82b9ae;
 }
 
 .speaker-btn.invite {
@@ -1142,25 +1143,25 @@ onUnmounted(() => {
 }
 
 .speaker-btn.speaking {
-  background: linear-gradient(180deg, #dcf8f3 0%, #b5ece3 100%);
+  background: linear-gradient(180deg, #dcf4ef 0%, #b9e6dd 100%);
   box-shadow:
-    0 0 0 4px rgba(42, 157, 143, 0.35),
-    0 3px 0 #1f746a;
+    0 0 0 4px rgba(47, 139, 126, 0.28),
+    0 3px 0 #82b9ae;
 }
 
 @keyframes speaker-invite {
   0%,
   100% {
     box-shadow:
-      0 0 0 0 rgba(42, 157, 143, 0.45),
-      inset 0 2px 0 #ffffff,
-      0 3px 0 #1f746a;
+      0 0 0 0 rgba(47, 139, 126, 0.38),
+      inset 0 1px 0 #ffffff,
+      0 3px 0 #82b9ae;
   }
   50% {
     box-shadow:
-      0 0 0 7px rgba(42, 157, 143, 0),
-      inset 0 2px 0 #ffffff,
-      0 3px 0 #1f746a;
+      0 0 0 7px rgba(47, 139, 126, 0),
+      inset 0 1px 0 #ffffff,
+      0 3px 0 #82b9ae;
   }
 }
 
@@ -1182,22 +1183,22 @@ onUnmounted(() => {
   gap: 5px;
   min-height: 46px;
   padding: 6px 12px 7px;
-  border: 2.5px solid var(--line);
-  border-radius: 16px;
-  background: linear-gradient(180deg, #fffdf8 0%, #f6e4c8 100%);
-  box-shadow:
-    inset 0 2px 0 #ffffff,
-    0 3px 0 #9f7952;
+  border: 1.8px solid var(--line-paper);
+  border-radius: 15px;
+  background: linear-gradient(180deg, #fffefb 0%, #f1f7f4 100%);
+  box-shadow: var(--bevel-paper);
   font-size: 0.9rem;
   font-weight: 800;
   white-space: nowrap;
 }
 
 .hint-btn.active {
-  background: linear-gradient(180deg, #ffe7b3 0%, #f5be6b 100%);
+  border-color: #d3962e;
+  background: linear-gradient(180deg, #fff8e2 0%, #fbe29e 100%);
+  color: var(--gold-dark);
   box-shadow:
-    inset 0 2px 0 #fffdf8,
-    0 3px 0 #b87c35;
+    inset 0 1px 0 #fffdf8,
+    0 3px 0 #d4b06b;
 }
 
 .hint-btn:active {
@@ -1210,9 +1211,9 @@ onUnmounted(() => {
   justify-content: center;
   gap: 12px;
   padding: 8px 14px;
-  border: 2.5px solid var(--line);
-  border-radius: 20px;
-  background: radial-gradient(circle at 50% 40%, #fffef9 0%, #fcebd0 100%);
+  border: 1.8px solid var(--line-paper);
+  border-radius: 18px;
+  background: radial-gradient(circle at 50% 40%, #fffefb 0%, #f1f7f4 100%);
   box-shadow: var(--bevel-paper);
   animation: fade-pop 0.25s ease;
 }
@@ -1225,7 +1226,7 @@ onUnmounted(() => {
 
 .hint-caption {
   margin: 0;
-  font-size: 0.95rem;
+  font-size: 0.94rem;
   font-weight: 800;
   color: var(--muted);
 }
@@ -1239,34 +1240,34 @@ onUnmounted(() => {
   font-size: 0.92rem;
   font-weight: 800;
   color: var(--muted);
-  background: rgba(255, 253, 248, 0.78);
-  border: 2px solid rgba(59, 42, 26, 0.12);
+  background: rgba(252, 251, 246, 0.86);
+  border: 1.5px solid var(--line-soft);
 }
 
 .feedback-bar.correct {
   color: var(--teal-dark);
-  background: #e1f8f4;
+  background: var(--teal-wash);
   border-color: var(--teal);
 }
 
 .feedback-bar.wrong {
-  color: var(--coral-dark);
-  background: #ffefe8;
-  border-color: var(--coral);
+  color: var(--vermilion-dark);
+  background: var(--vermilion-wash);
+  border-color: var(--vermilion);
 }
 
-/* 圆角木框阳光鱼塘 */
+/* 青瓷荷塘画框 */
 .pond-frame {
   position: relative;
   padding: 10px;
-  border: 3px solid var(--line);
-  border-radius: 30px;
-  background: linear-gradient(180deg, #f3d7ad 0%, #dfb47d 52%, #c9975e 100%);
+  border: 2px solid #96b9ae;
+  border-radius: 28px;
+  background: linear-gradient(180deg, #e1f0ea 0%, #c6e0d6 52%, #aed0c4 100%);
   box-shadow:
-    inset 0 3px 0 rgba(255, 253, 248, 0.75),
-    inset 0 -4px 0 rgba(133, 88, 42, 0.35),
-    0 6px 0 #94683b,
-    0 12px 24px rgba(59, 42, 26, 0.14);
+    inset 0 2px 0 rgba(255, 255, 255, 0.8),
+    inset 0 -3px 0 rgba(78, 122, 111, 0.2),
+    0 5px 0 #89aea2,
+    0 12px 24px rgba(34, 62, 58, 0.12);
 }
 
 .wood-peg {
@@ -1274,8 +1275,8 @@ onUnmounted(() => {
   width: 7px;
   height: 7px;
   border-radius: 50%;
-  background: #9f7041;
-  border: 1.5px solid var(--line);
+  background: radial-gradient(circle at 35% 30%, #fffdf8 0%, #7ba69a 100%);
+  border: 1.2px solid rgba(47, 94, 86, 0.45);
   pointer-events: none;
 }
 
@@ -1303,12 +1304,12 @@ onUnmounted(() => {
   position: relative;
   width: 100%;
   height: 356px;
-  border: 2.8px solid var(--line);
-  border-radius: 22px;
-  background: linear-gradient(180deg, #e2f8fb 0%, #9ee0eb 26%, #64c6d9 68%, #41a8bf 100%);
+  border: 2px solid #7fb3b0;
+  border-radius: 20px;
+  background: linear-gradient(180deg, #e6f7f6 0%, #b5e3e2 28%, #77c4c8 68%, #4da3b0 100%);
   box-shadow:
-    inset 0 6px 14px rgba(255, 253, 248, 0.55),
-    inset 0 -10px 18px rgba(24, 96, 114, 0.28);
+    inset 0 6px 14px rgba(255, 255, 255, 0.55),
+    inset 0 -10px 18px rgba(29, 98, 112, 0.24);
   overflow: hidden;
   touch-action: none;
   user-select: none;
@@ -1337,7 +1338,7 @@ onUnmounted(() => {
   z-index: 4;
 }
 
-/* 4 条彩色木头字鱼按钮 */
+/* 4 条彩色水彩绘本字鱼按钮 */
 .fish-btn {
   position: absolute;
   z-index: 2;
@@ -1364,7 +1365,7 @@ onUnmounted(() => {
 .fish-btn.hooked {
   z-index: 3;
   transform: translate(-50%, -50%) scale(1.06);
-  filter: drop-shadow(0 0 8px rgba(255, 209, 102, 0.85));
+  filter: drop-shadow(0 0 8px rgba(247, 200, 92, 0.85));
 }
 
 .fish-btn.reeling {
@@ -1391,7 +1392,7 @@ onUnmounted(() => {
   width: 100%;
   height: 100%;
   display: block;
-  filter: drop-shadow(0 4px 0 rgba(59, 42, 26, 0.24));
+  filter: drop-shadow(0 4px 4px rgba(24, 72, 76, 0.22));
   transition: transform 0.22s ease;
 }
 
@@ -1399,37 +1400,37 @@ onUnmounted(() => {
   transform: scaleX(-1);
 }
 
-/* 4 种暖木绘本鱼身配色 */
+/* 4 种东方水彩锦鲤鱼身配色 */
 .fish-coral .fish-torso {
-  fill: #ee7a5e;
+  fill: #e36a58;
 }
 
 .fish-coral .fish-fin {
-  fill: #f7ab91;
+  fill: #f7ab9c;
 }
 
 .fish-golden .fish-torso {
-  fill: #f2b646;
+  fill: #eab248;
 }
 
 .fish-golden .fish-fin {
-  fill: #ffe08a;
+  fill: #fae094;
 }
 
 .fish-aqua .fish-torso {
-  fill: #3fb4a7;
+  fill: #3ea79b;
 }
 
 .fish-aqua .fish-fin {
-  fill: #8de0d6;
+  fill: #8cdad0;
 }
 
 .fish-berry .fish-torso {
-  fill: #e37290;
+  fill: #df7796;
 }
 
 .fish-berry .fish-fin {
-  fill: #f7afc3;
+  fill: #f6b3c8;
 }
 
 .fish-medallion {
@@ -1437,14 +1438,15 @@ onUnmounted(() => {
   z-index: 1;
   display: grid;
   place-items: center;
-  width: 70px;
-  height: 70px;
+  width: 68px;
+  height: 68px;
+  padding-bottom: 3px;
   border-radius: 50%;
-  border: 2.4px solid var(--line);
-  background: radial-gradient(circle at 50% 34%, #fffef9 0%, #faebd2 100%);
+  border: 2px solid #577874;
+  background: radial-gradient(circle at 50% 34%, #fffefb 0%, #f3f6ef 100%);
   box-shadow:
     inset 0 2px 0 #ffffff,
-    0 2px 5px rgba(59, 42, 26, 0.16);
+    0 2px 6px rgba(24, 72, 76, 0.16);
 }
 
 .badge.ok {
@@ -1457,8 +1459,8 @@ onUnmounted(() => {
   display: grid;
   place-items: center;
   border-radius: 50%;
-  border: 2.2px solid var(--line);
-  background: #2a9d8f;
+  border: 2px solid #9c3428;
+  background: var(--vermilion);
   color: #fffdf8;
   font-size: 1rem;
   font-weight: 900;

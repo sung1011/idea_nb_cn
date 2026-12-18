@@ -860,16 +860,17 @@ function onTileClick(id: string) {
   align-items: center;
   gap: 8px;
   padding: 8px 10px;
-  border: 2.8px solid var(--line);
+  border: 1.8px solid var(--line-paper);
   border-radius: 22px;
-  background: linear-gradient(180deg, #fffdf8 0%, #f5e2c2 100%);
+  background: linear-gradient(180deg, #fffefb 0%, #eff6f2 100%);
   box-shadow: var(--bevel-wood);
   transition: box-shadow 0.25s ease;
 }
 
 .signboard.celebrating {
+  border-color: var(--teal);
   box-shadow:
-    0 0 0 4px rgba(255, 209, 102, 0.72),
+    0 0 0 4px rgba(72, 169, 155, 0.34),
     var(--bevel-wood);
 }
 
@@ -942,19 +943,19 @@ function onTileClick(id: string) {
   align-items: center;
   gap: 7px;
   padding: 4px 12px 4px 4px;
-  border: 2.5px solid var(--line);
+  border: 1.8px solid #93c8be;
   border-radius: 999px;
-  background: linear-gradient(180deg, #fffdf9 0%, #e4f7f4 100%);
+  background: linear-gradient(180deg, #fffefb 0%, #e1f3ef 100%);
   box-shadow:
-    inset 0 2px 0 #ffffff,
-    0 3px 0 #1f746a;
+    inset 0 1px 0 #ffffff,
+    0 3px 0 #82b9ae;
   font-weight: 800;
   color: var(--teal-dark);
 }
 
 .speaker-btn:active {
   transform: translateY(2px);
-  box-shadow: 0 1px 0 #1f746a;
+  box-shadow: 0 1px 0 #82b9ae;
 }
 
 .speaker-btn.invite {
@@ -962,25 +963,25 @@ function onTileClick(id: string) {
 }
 
 .speaker-btn.speaking {
-  background: linear-gradient(180deg, #dcf8f3 0%, #b5ece3 100%);
+  background: linear-gradient(180deg, #dcf4ef 0%, #b9e6dd 100%);
   box-shadow:
-    0 0 0 4px rgba(42, 157, 143, 0.35),
-    0 3px 0 #1f746a;
+    0 0 0 4px rgba(47, 139, 126, 0.28),
+    0 3px 0 #82b9ae;
 }
 
 @keyframes speaker-invite {
   0%,
   100% {
     box-shadow:
-      0 0 0 0 rgba(42, 157, 143, 0.45),
-      inset 0 2px 0 #ffffff,
-      0 3px 0 #1f746a;
+      0 0 0 0 rgba(47, 139, 126, 0.38),
+      inset 0 1px 0 #ffffff,
+      0 3px 0 #82b9ae;
   }
   50% {
     box-shadow:
-      0 0 0 7px rgba(42, 157, 143, 0),
-      inset 0 2px 0 #ffffff,
-      0 3px 0 #1f746a;
+      0 0 0 7px rgba(47, 139, 126, 0),
+      inset 0 1px 0 #ffffff,
+      0 3px 0 #82b9ae;
   }
 }
 
@@ -1002,22 +1003,22 @@ function onTileClick(id: string) {
   gap: 4px;
   min-height: 46px;
   padding: 5px 11px 7px;
-  border: 2.5px solid var(--line);
-  border-radius: 16px;
-  background: linear-gradient(180deg, #fffdf8 0%, #f6e4c8 100%);
-  box-shadow:
-    inset 0 2px 0 #ffffff,
-    0 3px 0 #9f7952;
+  border: 1.8px solid var(--line-paper);
+  border-radius: 15px;
+  background: linear-gradient(180deg, #fffefb 0%, #f1f7f4 100%);
+  box-shadow: var(--bevel-paper);
   font-size: 0.88rem;
   font-weight: 800;
   white-space: nowrap;
 }
 
 .hint-btn.active {
-  background: linear-gradient(180deg, #ffe7b3 0%, #f5be6b 100%);
+  border-color: #d3962e;
+  background: linear-gradient(180deg, #fff8e2 0%, #fbe29e 100%);
+  color: var(--gold-dark);
   box-shadow:
-    inset 0 2px 0 #fffdf8,
-    0 3px 0 #b87c35;
+    inset 0 1px 0 #fffdf8,
+    0 3px 0 #d4b06b;
 }
 
 .hint-btn:active {
@@ -1030,9 +1031,9 @@ function onTileClick(id: string) {
   justify-content: center;
   gap: 12px;
   padding: 8px 14px;
-  border: 2.5px solid var(--line);
-  border-radius: 20px;
-  background: radial-gradient(circle at 50% 40%, #fffef9 0%, #fcebd0 100%);
+  border: 1.8px solid var(--line-paper);
+  border-radius: 18px;
+  background: radial-gradient(circle at 50% 40%, #fffefb 0%, #f1f7f4 100%);
   box-shadow: var(--bevel-paper);
   animation: fade-pop 0.25s ease;
 }
@@ -1045,7 +1046,7 @@ function onTileClick(id: string) {
 
 .hint-caption {
   margin: 0;
-  font-size: 0.95rem;
+  font-size: 0.94rem;
   font-weight: 800;
   color: var(--muted);
 }
@@ -1056,54 +1057,48 @@ function onTileClick(id: string) {
   padding: 5px 14px;
   border-radius: 999px;
   text-align: center;
-  font-size: 0.94rem;
+  font-size: 0.92rem;
   font-weight: 800;
   color: var(--muted);
-  background: rgba(255, 253, 248, 0.78);
-  border: 2px solid rgba(59, 42, 26, 0.12);
+  background: rgba(252, 251, 246, 0.86);
+  border: 1.5px solid var(--line-soft);
 }
 
 .feedback-bar.correct {
   color: var(--teal-dark);
-  background: #e1f8f4;
+  background: var(--teal-wash);
   border-color: var(--teal);
 }
 
 .feedback-bar.wrong {
-  color: var(--coral-dark);
-  background: #ffefe8;
-  border-color: var(--coral);
+  color: var(--vermilion-dark);
+  background: var(--vermilion-wash);
+  border-color: var(--vermilion);
 }
 
-/* ===== 木框暖金沙盒 ===== */
+/* ===== 青瓷园林暖金沙盒 ===== */
 .sandbox-frame {
   position: relative;
   padding: 13px;
-  border: 3px solid var(--line);
-  border-radius: 30px;
+  border: 2px solid #96b9ae;
+  border-radius: 28px;
   background:
-    repeating-linear-gradient(
-      90deg,
-      rgba(122, 79, 38, 0.08) 0px,
-      rgba(122, 79, 38, 0.08) 2px,
-      transparent 2px,
-      transparent 18px
-    ),
-    linear-gradient(180deg, #e5ba82 0%, #cc985e 100%);
+    radial-gradient(ellipse 80% 45% at 50% 0%, rgba(255, 255, 255, 0.65) 0%, transparent 72%),
+    linear-gradient(180deg, #e0efe9 0%, #c3dfd5 100%);
   box-shadow:
-    inset 0 3px 0 rgba(255, 248, 232, 0.65),
-    inset 0 -5px 0 rgba(122, 79, 38, 0.3),
-    0 6px 0 #8a5e32,
-    0 12px 24px rgba(59, 42, 26, 0.16);
+    inset 0 2px 0 rgba(255, 255, 255, 0.78),
+    inset 0 -4px 0 rgba(78, 122, 111, 0.18),
+    0 5px 0 #89aea2,
+    0 12px 24px rgba(34, 62, 58, 0.12);
 }
 
 .wood-peg {
   position: absolute;
-  width: 9px;
-  height: 9px;
+  width: 8px;
+  height: 8px;
   border-radius: 50%;
-  border: 1.8px solid var(--line);
-  background: radial-gradient(circle at 35% 30%, #fff2d6 0%, #b57c45 100%);
+  border: 1.4px solid rgba(47, 94, 86, 0.45);
+  background: radial-gradient(circle at 35% 30%, #fffdf8 0%, #7ba69a 100%);
   pointer-events: none;
 }
 
@@ -1130,15 +1125,15 @@ function onTileClick(id: string) {
 .sand-pit {
   position: relative;
   padding: 14px 12px;
-  border: 2.6px solid #7d5329;
+  border: 2px solid #c69f64;
   border-radius: 20px;
   background:
-    radial-gradient(rgba(164, 110, 44, 0.16) 1.2px, transparent 1.2px) 0 0 / 16px 16px,
-    radial-gradient(rgba(255, 252, 235, 0.5) 1.1px, transparent 1.1px) 8px 8px / 18px 18px,
-    linear-gradient(180deg, #fbe4b2 0%, #f3cd83 58%, #e9bc68 100%);
+    radial-gradient(rgba(164, 110, 44, 0.14) 1.2px, transparent 1.2px) 0 0 / 16px 16px,
+    radial-gradient(rgba(255, 252, 235, 0.52) 1.1px, transparent 1.1px) 8px 8px / 18px 18px,
+    linear-gradient(180deg, #fceac0 0%, #f5d896 58%, #ecc678 100%);
   box-shadow:
-    inset 0 6px 12px rgba(133, 88, 37, 0.25),
-    inset 0 -3px 6px rgba(255, 246, 214, 0.5);
+    inset 0 5px 12px rgba(133, 88, 37, 0.2),
+    inset 0 -3px 6px rgba(255, 246, 214, 0.55);
   touch-action: none;
   user-select: none;
   -webkit-user-select: none;
@@ -1186,7 +1181,7 @@ function onTileClick(id: string) {
   touch-action: none;
 }
 
-/* ===== 埋藏的木质字牌 ===== */
+/* ===== 埋藏的米字格宣纸字牌 ===== */
 .wood-tile {
   position: relative;
   z-index: 1;
@@ -1198,18 +1193,12 @@ function onTileClick(id: string) {
   max-width: 152px;
   min-height: 122px;
   padding: 10px 8px 12px;
-  border: 3px solid var(--line);
-  border-radius: 22px;
+  border: 2px solid var(--line-paper);
+  border-radius: 20px;
   background:
-    repeating-linear-gradient(
-      90deg,
-      rgba(176, 127, 74, 0.06) 0px,
-      rgba(176, 127, 74, 0.06) 2px,
-      transparent 2px,
-      transparent 14px
-    ),
-    linear-gradient(180deg, #fffdf8 0%, #f8e6c6 100%);
-  box-shadow: var(--bevel-wood);
+    var(--mizige-bg),
+    linear-gradient(180deg, #fffefb 0%, #f6f6ee 100%);
+  box-shadow: var(--bevel-paper);
   pointer-events: none;
   transition:
     transform 0.22s cubic-bezier(0.22, 1.35, 0.36, 1),
@@ -1220,14 +1209,15 @@ function onTileClick(id: string) {
 .wood-tile.uncovered {
   z-index: 3;
   pointer-events: auto;
-  border-color: #2a9d8f;
-  background: linear-gradient(180deg, #fffefb 0%, #fff0d0 100%);
+  border-color: var(--teal);
+  background:
+    var(--mizige-bg),
+    linear-gradient(180deg, #fffefb 0%, #f4faf7 100%);
   box-shadow:
-    0 0 0 3px rgba(255, 209, 102, 0.85),
-    inset 0 2px 0 #ffffff,
-    inset 0 -4px 0 rgba(212, 152, 74, 0.3),
-    0 6px 0 #9c6f41,
-    0 10px 18px rgba(59, 42, 26, 0.16);
+    0 0 0 3px rgba(247, 200, 92, 0.72),
+    inset 0 1px 0 #ffffff,
+    0 5px 0 #82b4a8,
+    0 10px 18px rgba(34, 62, 58, 0.14);
   animation: tile-pop 0.42s cubic-bezier(0.22, 1.45, 0.36, 1);
 }
 
@@ -1236,20 +1226,22 @@ function onTileClick(id: string) {
 }
 
 .wood-tile.correct {
-  border-color: var(--line);
-  background: linear-gradient(180deg, #edfdf9 0%, #cff5ed 100%);
+  border-color: var(--teal-dark);
+  background:
+    var(--mizige-bg),
+    linear-gradient(180deg, #eefbf8 0%, #cdeee6 100%);
   box-shadow:
-    0 0 0 4px #68e0cf,
-    0 0 18px rgba(255, 209, 102, 0.8),
-    0 6px 0 #1b6b61;
+    0 0 0 4px #72dccd,
+    0 0 18px rgba(247, 200, 92, 0.65),
+    0 5px 0 #1f6f64;
   animation: tile-win 0.52s cubic-bezier(0.22, 1.35, 0.36, 1);
 }
 
 .wood-tile.wrong {
-  border-color: var(--coral);
+  border-color: var(--vermilion);
   box-shadow:
-    0 0 0 3px rgba(231, 111, 81, 0.38),
-    var(--bevel-wood);
+    0 0 0 3px rgba(214, 91, 74, 0.32),
+    var(--bevel-paper);
   animation: tile-wiggle 0.44s ease;
 }
 
@@ -1257,7 +1249,7 @@ function onTileClick(id: string) {
   position: absolute;
   font-size: 0.92rem;
   line-height: 1;
-  color: #f4a261;
+  color: var(--gold);
   text-shadow: 0 1px 0 #fffdf8;
   pointer-events: none;
   animation: sparkle-twinkle 1.6s ease-in-out infinite;
@@ -1281,28 +1273,28 @@ function onTileClick(id: string) {
   margin-top: 2px;
   padding: 2px 10px;
   border-radius: 999px;
-  border: 2px solid var(--line);
-  background: linear-gradient(180deg, #52cbbd 0%, #2a9d8f 100%);
+  border: 1.6px solid #1f6f64;
+  background: linear-gradient(180deg, #47a99b 0%, #2d8a7d 100%);
   color: #fffdf8;
-  font-size: 0.78rem;
+  font-size: 0.76rem;
   font-weight: 800;
   line-height: 1.25;
-  box-shadow: 0 2px 0 #1b6b61;
+  box-shadow: 0 2px 0 #1d645b;
 }
 
 .badge.ok {
   position: absolute;
   top: 6px;
   right: 7px;
-  width: 30px;
-  height: 30px;
+  width: 28px;
+  height: 28px;
   display: grid;
   place-items: center;
   border-radius: 50%;
-  border: 2.4px solid var(--line);
-  background: #2a9d8f;
+  border: 2px solid #9c3428;
+  background: var(--vermilion);
   color: #fffdf8;
-  font-size: 1.05rem;
+  font-size: 1rem;
   font-weight: 900;
 }
 

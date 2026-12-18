@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { isPlayKind, PLAY_OPTIONS, type PlayKind } from '../logic/playKind'
+import { PLAY_OPTIONS, type PlayKind } from '../logic/playKind'
 
 defineProps<{
   value: PlayKind
@@ -9,92 +9,132 @@ const emit = defineEmits<{
   change: [value: PlayKind]
 }>()
 
-function onChange(event: Event) {
-  const next = (event.target as HTMLSelectElement).value
-  if (isPlayKind(next)) {
-    emit('change', next)
-  }
+function onSelect(id: PlayKind) {
+  emit('change', id)
 }
 </script>
 
 <template>
-  <label class="wrap">
-    <span class="sr">玩法</span>
-    <select class="play" data-play-switch aria-label="玩法" :value="value" @change="onChange">
-      <option v-for="item in PLAY_OPTIONS" :key="item.id" :value="item.id">
-        {{ item.label }}
-      </option>
-    </select>
-    <svg class="caret" viewBox="0 0 20 20" aria-hidden="true">
-      <path
-        d="M5.5 7.5 L10 12.5 L14.5 7.5"
-        fill="none"
-        stroke="#3b2a1a"
-        stroke-width="2.8"
-        stroke-linecap="round"
-        stroke-linejoin="round"
-      />
-    </svg>
-  </label>
+  <nav class="dock" role="tablist" aria-label="选择玩法" data-play-switch>
+    <button
+      v-for="item in PLAY_OPTIONS"
+      :key="item.id"
+      type="button"
+      role="tab"
+      class="dock-tab"
+      :class="{ active: value === item.id }"
+      :aria-selected="value === item.id"
+      :aria-label="item.label"
+      :data-play-tab="item.id"
+      @click="onSelect(item.id)"
+    >
+      <span v-if="value === item.id" class="seal-dot" aria-hidden="true" />
+      <span class="tab-icon" aria-hidden="true">{{ item.icon }}</span>
+      <span class="tab-name">{{ item.shortName }}</span>
+    </button>
+  </nav>
 </template>
 
 <style scoped>
-.wrap {
+.dock {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 6px;
+  padding: 5px;
+  border: 1.8px solid var(--line-paper);
+  border-radius: 22px;
+  background: rgba(252, 251, 246, 0.82);
+  backdrop-filter: blur(8px);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.92),
+    0 6px 16px rgba(34, 62, 58, 0.07);
+}
+
+.dock-tab {
   position: relative;
-  display: inline-flex;
+  display: flex;
+  flex-direction: column;
   align-items: center;
-  flex-shrink: 0;
+  justify-content: center;
+  gap: 2px;
+  min-height: 54px;
+  padding: 5px 2px 6px;
+  border: 1.6px solid transparent;
+  border-radius: 16px;
+  background: transparent;
+  color: var(--muted);
 }
 
-.sr {
+.dock-tab:hover:not(.active) {
+  background: rgba(223, 240, 234, 0.55);
+  color: var(--ink);
+}
+
+.dock-tab:active {
+  transform: scale(0.96);
+}
+
+.dock-tab.active {
+  border-color: #1f6f64;
+  background: linear-gradient(180deg, #43a496 0%, #2b8679 100%);
+  color: #fffdf8;
+  box-shadow: var(--bevel-teal);
+  transform: translateY(-1px);
+}
+
+.seal-dot {
   position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip: rect(0 0 0 0);
+  top: 5px;
+  right: 6px;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #f9d878;
+  box-shadow: 0 0 0 1.5px rgba(214, 91, 74, 0.72);
 }
 
-.play {
-  appearance: none;
-  -webkit-appearance: none;
-  min-height: 52px;
-  min-width: 9.6rem;
-  padding: 6px 38px 8px 16px;
-  border: 2.5px solid var(--line);
-  border-radius: 999px;
-  background: linear-gradient(180deg, #fffdf9 0%, #f6e4c8 100%);
-  box-shadow:
-    inset 0 2px 0 #ffffff,
-    inset 0 -2px 0 #e5caa3,
-    0 4px 0 #9f7952,
-    0 6px 12px rgba(59, 42, 26, 0.1);
-  font-size: 1.08rem;
+.tab-icon {
+  font-size: 1.24rem;
+  line-height: 1.05;
+  filter: drop-shadow(0 1px 2px rgba(34, 62, 58, 0.14));
+}
+
+.tab-name {
+  font-size: 0.74rem;
   font-weight: 800;
-  color: inherit;
-  cursor: pointer;
+  letter-spacing: 0.01em;
+  line-height: 1.1;
+  white-space: nowrap;
 }
 
-.play:active {
-  transform: translateY(2px);
-  box-shadow:
-    inset 0 2px 0 #ffffff,
-    0 2px 0 #9f7952;
-}
+@media (max-width: 370px) {
+  .dock {
+    gap: 4px;
+    padding: 4px;
+  }
 
-.caret {
-  position: absolute;
-  right: 14px;
-  top: 50%;
-  width: 18px;
-  height: 18px;
-  transform: translateY(-54%);
-  pointer-events: none;
+  .dock-tab {
+    min-height: 48px;
+    padding: 4px 1px 5px;
+  }
+
+  .tab-icon {
+    font-size: 1.12rem;
+  }
+
+  .tab-name {
+    font-size: 0.68rem;
+  }
 }
 
 @media (max-height: 680px) {
-  .play {
-    min-height: 44px;
-    font-size: 1rem;
+  .dock-tab {
+    min-height: 46px;
+    padding: 4px 2px;
+  }
+
+  .tab-icon {
+    font-size: 1.1rem;
   }
 }
 </style>

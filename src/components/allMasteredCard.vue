@@ -51,21 +51,24 @@ const emit = defineEmits<{
   justify-items: center;
   gap: 10px;
   padding: 24px 18px 22px;
-  border: 3px solid var(--line);
-  border-radius: 28px;
-  background: linear-gradient(180deg, #fffdf8 0%, #f6e2be 100%);
+  border: 2px solid var(--line-paper);
+  border-radius: 26px;
+  background:
+    radial-gradient(ellipse 80% 45% at 50% 0%, rgba(255, 255, 255, 0.85) 0%, transparent 72%),
+    linear-gradient(180deg, #fffefb 0%, #eaf4ef 100%);
   box-shadow: var(--bevel-wood);
   text-align: center;
 }
 
 .trophy {
-  font-size: 3.2rem;
+  font-size: 3.1rem;
   line-height: 1;
 }
 
 .title {
   margin: 0;
-  font-size: 1.24rem;
+  font-family: var(--font-hanzi);
+  font-size: 1.32rem;
   font-weight: 800;
   color: var(--ink);
 }
@@ -73,7 +76,7 @@ const emit = defineEmits<{
 .desc,
 .scope-tip {
   margin: 0;
-  font-size: 0.94rem;
+  font-size: 0.92rem;
   font-weight: 700;
   color: var(--muted);
   max-width: 24rem;
@@ -91,14 +94,15 @@ const emit = defineEmits<{
 }
 
 .btn {
-  min-height: 50px;
-  padding: 8px 16px 10px;
-  border: 2.5px solid var(--line);
-  border-radius: 18px;
-  background: linear-gradient(180deg, #fffdf9 0%, #f6e4c8 100%);
-  box-shadow: inset 0 2px 0 #ffffff, 0 4px 0 #9f7952;
-  font-size: 1rem;
+  min-height: 48px;
+  padding: 8px 16px 9px;
+  border: 1.8px solid var(--line-paper);
+  border-radius: 16px;
+  background: linear-gradient(180deg, #fffefb 0%, #f1f7f4 100%);
+  box-shadow: var(--bevel-paper);
+  font-size: 0.98rem;
   font-weight: 800;
+  color: var(--ink);
 }
 
 .btn:active {
@@ -106,12 +110,13 @@ const emit = defineEmits<{
 }
 
 .btn.primary {
-  background: linear-gradient(180deg, #3bb8a8 0%, #269284 100%);
+  border-color: #1f6f64;
+  background: linear-gradient(180deg, #43a496 0%, #2b8679 100%);
   color: #fffdf8;
   box-shadow: var(--bevel-teal);
 }
 
 .btn.ghost {
-  background: rgba(255, 253, 248, 0.8);
+  background: rgba(252, 251, 246, 0.88);
 }
 </style>

@@ -226,15 +226,16 @@ const basketFull = computed(() => props.basket[0] !== null && props.basket[1] !=
   align-items: center;
   gap: 8px;
   padding: 8px 10px;
-  border: 2.8px solid var(--line);
-  border-radius: 24px;
-  background: linear-gradient(180deg, #fffdf8 0%, #f5e1bf 100%);
+  border: 1.8px solid var(--line-paper);
+  border-radius: 22px;
+  background: linear-gradient(180deg, #fffefb 0%, #eff6f2 100%);
   box-shadow: var(--bevel-wood);
 }
 
 .bear-stall.celebrating {
+  border-color: var(--teal);
   box-shadow:
-    0 0 0 4px rgba(62, 184, 169, 0.55),
+    0 0 0 4px rgba(72, 169, 155, 0.3),
     var(--bevel-wood);
 }
 
@@ -242,8 +243,8 @@ const basketFull = computed(() => props.basket[0] !== null && props.basket[1] !=
   padding: 0;
   border: 0;
   background: transparent;
-  width: 66px;
-  height: 66px;
+  width: 64px;
+  height: 64px;
   flex-shrink: 0;
 }
 
@@ -263,10 +264,10 @@ const basketFull = computed(() => props.basket[0] !== null && props.basket[1] !=
   justify-content: center;
   gap: 6px;
   padding: 6px 10px;
-  border: 2.4px solid var(--line);
-  border-radius: 18px;
-  background: radial-gradient(circle at 50% 40%, #fffef9 0%, #fff2da 100%);
-  box-shadow: inset 0 2px 4px rgba(156, 111, 65, 0.14);
+  border: 1.8px solid #d4dfda;
+  border-radius: 16px;
+  background: radial-gradient(circle at 50% 40%, #fffefb 0%, #f6f7f0 100%);
+  box-shadow: inset 0 2px 4px rgba(55, 96, 89, 0.08);
 }
 
 .wishlist:active {
@@ -280,9 +281,9 @@ const basketFull = computed(() => props.basket[0] !== null && props.basket[1] !=
 }
 
 .wish-plus {
-  font-size: 1.2rem;
+  font-size: 1.15rem;
   font-weight: 900;
-  color: var(--gold-dark);
+  color: var(--vermilion);
 }
 
 .help-btn {
@@ -290,19 +291,22 @@ const basketFull = computed(() => props.basket[0] !== null && props.basket[1] !=
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  min-width: 58px;
-  min-height: 56px;
+  min-width: 56px;
+  min-height: 54px;
   padding: 6px 8px;
-  border: 2.4px solid var(--line);
-  border-radius: 16px;
-  background: linear-gradient(180deg, #fffdf9 0%, #f6e4c8 100%);
-  box-shadow: inset 0 2px 0 #ffffff, 0 3px 0 #9f7952;
-  font-size: 0.78rem;
+  border: 1.8px solid var(--line-paper);
+  border-radius: 15px;
+  background: linear-gradient(180deg, #fffefb 0%, #f1f6f3 100%);
+  box-shadow: var(--bevel-paper);
+  font-size: 0.76rem;
   font-weight: 800;
+  color: var(--ink);
 }
 
 .help-btn.active {
-  background: linear-gradient(180deg, #ffe7b3 0%, #f5be6b 100%);
+  border-color: #d3962e;
+  background: linear-gradient(180deg, #fff8e2 0%, #fbe29e 100%);
+  color: var(--gold-dark);
 }
 
 .help-btn:active {
@@ -313,20 +317,20 @@ const basketFull = computed(() => props.basket[0] !== null && props.basket[1] !=
   display: grid;
   gap: 7px;
   padding: 10px 12px;
-  border: 2.8px solid var(--line);
+  border: 2px solid #9dc0b5;
   border-radius: 22px;
   background:
     repeating-linear-gradient(
       90deg,
-      rgba(176, 127, 74, 0.12) 0px,
-      rgba(176, 127, 74, 0.12) 8px,
+      rgba(72, 138, 124, 0.08) 0px,
+      rgba(72, 138, 124, 0.08) 8px,
       transparent 8px,
       transparent 16px
     ),
-    linear-gradient(180deg, #f3d5a5 0%, #dfb478 100%);
+    linear-gradient(180deg, #e7f3ee 0%, #cfe4dc 100%);
   box-shadow:
-    inset 0 3px 0 rgba(255, 253, 248, 0.65),
-    0 4px 0 #946638;
+    inset 0 2px 0 rgba(255, 255, 255, 0.8),
+    0 4px 0 #a3c2b7;
 }
 
 .basket-box.win {
@@ -347,35 +351,37 @@ const basketFull = computed(() => props.basket[0] !== null && props.basket[1] !=
   display: grid;
   place-items: center;
   padding: 6px;
-  border-radius: 18px;
-  border: 2.5px dashed rgba(59, 42, 26, 0.42);
-  background: rgba(255, 252, 244, 0.55);
+  border-radius: 16px;
+  border: 2px dashed rgba(47, 139, 126, 0.42);
+  background: rgba(255, 254, 251, 0.65);
 }
 
 .basket-slot.filled {
   border-style: solid;
-  border-color: var(--line);
-  background: linear-gradient(180deg, #fffdf9 0%, #f9ebd3 100%);
-  box-shadow:
-    inset 0 2px 0 #ffffff,
-    0 3px 0 #9f7952;
+  border-color: var(--line-paper);
+  background:
+    var(--mizige-bg),
+    linear-gradient(180deg, #fffefb 0%, #f6f6ee 100%);
+  box-shadow: var(--bevel-paper);
 }
 
 .basket-slot.matched {
-  background: linear-gradient(180deg, #e7fbf7 0%, #b9efe5 100%);
-  border-color: var(--teal-dark);
+  background:
+    var(--mizige-bg),
+    linear-gradient(180deg, #eefbf8 0%, #d1f0e8 100%);
+  border-color: var(--teal);
 }
 
 .basket-slot.shake {
-  background: #ffece4;
-  border-color: var(--coral);
+  background: var(--vermilion-wash);
+  border-color: var(--vermilion);
   animation: slot-shake 0.45s ease;
 }
 
 .slot-empty {
-  font-size: 1.15rem;
+  font-size: 1.1rem;
   font-weight: 800;
-  color: rgba(91, 63, 38, 0.45);
+  color: rgba(47, 139, 126, 0.48);
 }
 
 .basket-note {
@@ -383,7 +389,7 @@ const basketFull = computed(() => props.basket[0] !== null && props.basket[1] !=
   text-align: center;
   font-size: 0.88rem;
   font-weight: 800;
-  color: #553920;
+  color: var(--teal-dark);
 }
 
 .basket-note.correct {
@@ -391,17 +397,17 @@ const basketFull = computed(() => props.basket[0] !== null && props.basket[1] !=
 }
 
 .basket-note.wrong {
-  color: var(--coral-dark);
+  color: var(--vermilion-dark);
 }
 
 .shelf-frame {
   padding: 10px;
-  border: 2.8px solid var(--line);
-  border-radius: 24px;
-  background: linear-gradient(180deg, #ebd0a8 0%, #d9b482 100%);
+  border: 2px solid #b4cfc6;
+  border-radius: 22px;
+  background: linear-gradient(180deg, #edf6f2 0%, #dbece5 100%);
   box-shadow:
-    inset 0 3px 6px rgba(59, 42, 26, 0.14),
-    0 4px 0 #9c6f41;
+    inset 0 2px 6px rgba(55, 96, 89, 0.1),
+    0 4px 0 #b1cac2;
 }
 
 .shelf-grid {
@@ -416,23 +422,23 @@ const basketFull = computed(() => props.basket[0] !== null && props.basket[1] !=
   display: grid;
   place-items: center;
   padding: 8px 6px;
-  border: 2.6px solid var(--line);
-  border-radius: 18px;
-  background: linear-gradient(180deg, #fffdf8 0%, #f7e6cb 100%);
-  box-shadow:
-    inset 0 2px 0 #ffffff,
-    0 4px 0 #9c6f41;
+  border: 1.8px solid var(--line-paper);
+  border-radius: 16px;
+  background:
+    var(--mizige-bg),
+    linear-gradient(180deg, #fffefb 0%, #f7f7ef 100%);
+  box-shadow: var(--bevel-paper);
 }
 
 .shelf-tile:active:not(:disabled) {
   transform: translateY(2px);
-  box-shadow: 0 2px 0 #9c6f41;
+  box-shadow: 0 1px 0 #bfd3cc;
 }
 
 .shelf-tile.picked {
-  opacity: 0.46;
+  opacity: 0.44;
   transform: translateY(2px);
-  box-shadow: inset 0 2px 4px rgba(59, 42, 26, 0.16);
+  box-shadow: inset 0 2px 4px rgba(34, 62, 58, 0.14);
 }
 
 .mini-clue {
@@ -450,21 +456,22 @@ const basketFull = computed(() => props.basket[0] !== null && props.basket[1] !=
   justify-content: center;
   gap: 8px;
   width: 100%;
-  min-height: 54px;
+  min-height: 52px;
   padding: 8px 20px 10px;
-  border: 3px solid var(--line);
+  border: 2px solid #bfd3cc;
   border-radius: 999px;
-  background: linear-gradient(180deg, #e7d4b8 0%, #d4bc98 100%);
-  color: rgba(59, 42, 26, 0.55);
-  box-shadow: 0 4px 0 #9c7a52;
-  font-size: 1.15rem;
+  background: linear-gradient(180deg, #ebf3ef 0%, #dce8e2 100%);
+  color: rgba(34, 52, 51, 0.45);
+  box-shadow: 0 3px 0 #b5cbc3;
+  font-size: 1.12rem;
   font-weight: 800;
 }
 
 .checkout-btn.ready {
-  background: linear-gradient(180deg, #3eb8a9 0%, #248f81 100%);
+  border-color: #a63d30;
+  background: linear-gradient(180deg, #e56d5c 0%, #cc4f3f 100%);
   color: #fffdf8;
-  box-shadow: var(--bevel-teal);
+  box-shadow: var(--bevel-seal);
   animation: ready-pulse 1.5s ease-in-out infinite;
 }
 
@@ -476,13 +483,13 @@ const basketFull = computed(() => props.basket[0] !== null && props.basket[1] !=
   0%,
   100% {
     box-shadow:
-      0 0 0 0 rgba(62, 184, 169, 0.55),
-      var(--bevel-teal);
+      0 0 0 0 rgba(214, 91, 74, 0.42),
+      var(--bevel-seal);
   }
   50% {
     box-shadow:
-      0 0 0 7px rgba(62, 184, 169, 0),
-      var(--bevel-teal);
+      0 0 0 7px rgba(214, 91, 74, 0),
+      var(--bevel-seal);
   }
 }
 

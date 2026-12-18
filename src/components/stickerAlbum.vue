@@ -94,8 +94,8 @@ function onSlotClick(id: StickerId) {
   display: grid;
   place-items: center;
   padding: 16px;
-  background: rgba(59, 42, 26, 0.48);
-  backdrop-filter: blur(3px);
+  background: rgba(25, 48, 45, 0.44);
+  backdrop-filter: blur(4px);
 }
 
 .board {
@@ -105,21 +105,15 @@ function onSlotClick(id: StickerId) {
   display: grid;
   gap: 10px;
   padding: 16px;
-  border: 3px solid var(--line);
-  border-radius: 28px;
+  border: 2px solid #96b9ae;
+  border-radius: 26px;
   background:
-    repeating-linear-gradient(
-      90deg,
-      rgba(184, 136, 82, 0.07) 0px,
-      rgba(184, 136, 82, 0.07) 2px,
-      transparent 2px,
-      transparent 16px
-    ),
-    linear-gradient(180deg, #fffdf7 0%, #f5e1bf 100%);
+    radial-gradient(ellipse 80% 40% at 50% 0%, rgba(255, 255, 255, 0.85) 0%, transparent 70%),
+    linear-gradient(180deg, #fffefb 0%, #ebf5f0 100%);
   box-shadow:
-    inset 0 3px 0 #ffffff,
-    0 7px 0 #8f6338,
-    0 18px 36px rgba(36, 22, 10, 0.35);
+    inset 0 2px 0 #ffffff,
+    0 6px 0 #89aea2,
+    0 20px 40px rgba(20, 44, 41, 0.3);
 }
 
 .album-head {
@@ -137,29 +131,33 @@ function onSlotClick(id: StickerId) {
 
 .title {
   margin: 0;
-  font-size: 1.26rem;
+  font-family: var(--font-hanzi);
+  font-size: 1.32rem;
   font-weight: 800;
+  color: var(--ink);
 }
 
 .count {
   padding: 2px 10px;
-  border: 2px solid var(--line);
+  border: 1.5px solid rgba(214, 91, 74, 0.34);
   border-radius: 999px;
-  background: #ffe8b8;
-  font-size: 0.9rem;
+  background: var(--vermilion-wash);
+  color: var(--vermilion-dark);
+  font-size: 0.86rem;
   font-weight: 800;
   font-variant-numeric: tabular-nums;
 }
 
 .close-btn {
-  min-height: 42px;
-  padding: 4px 14px 6px;
-  border: 2.5px solid var(--line);
+  min-height: 40px;
+  padding: 4px 14px 5px;
+  border: 1.8px solid var(--line-paper);
   border-radius: 999px;
-  background: linear-gradient(180deg, #fffdf9 0%, #f4dfc0 100%);
-  box-shadow: inset 0 2px 0 #ffffff, 0 3px 0 #9f7952;
-  font-size: 0.95rem;
+  background: linear-gradient(180deg, #fffefb 0%, #f1f7f4 100%);
+  box-shadow: var(--bevel-paper);
+  font-size: 0.92rem;
   font-weight: 800;
+  color: var(--ink);
 }
 
 .close-btn:active {
@@ -181,13 +179,13 @@ function onSlotClick(id: StickerId) {
 .picked-char {
   font-family: var(--font-hanzi);
   font-size: 1.45rem;
-  color: var(--ink);
+  color: var(--vermilion-dark);
 }
 
 .picked-py {
   font-family: var(--font-pinyin);
   font-size: 0.95rem;
-  color: var(--muted);
+  color: var(--teal-dark);
 }
 
 .picked-name.hint {
@@ -200,10 +198,10 @@ function onSlotClick(id: StickerId) {
   grid-template-columns: repeat(5, minmax(0, 1fr));
   gap: 7px;
   padding: 8px;
-  border: 2.5px solid rgba(59, 42, 26, 0.45);
+  border: 1.8px solid #b6cfc7;
   border-radius: 20px;
-  background: rgba(224, 192, 145, 0.42);
-  box-shadow: inset 0 3px 6px rgba(59, 42, 26, 0.14);
+  background: rgba(216, 234, 227, 0.45);
+  box-shadow: inset 0 2px 6px rgba(34, 62, 58, 0.1);
 }
 
 .slot {
@@ -215,15 +213,17 @@ function onSlotClick(id: StickerId) {
   align-items: center;
   justify-content: center;
   gap: 1px;
-  border-radius: 15px;
+  border-radius: 14px;
 }
 
 .slot.open {
-  border: 2.4px solid var(--line);
-  background: radial-gradient(circle at 50% 35%, #fffef9 0%, #fce6bc 100%);
+  border: 1.8px solid #8eb8ac;
+  background:
+    var(--mizige-bg),
+    radial-gradient(circle at 50% 35%, #fffefb 0%, #f4f7ef 100%);
   box-shadow:
-    inset 0 2px 0 #ffffff,
-    0 3px 0 #b3874f;
+    inset 0 1px 0 #ffffff,
+    0 3px 0 #9ec2b7;
 }
 
 .slot.open:active {
@@ -231,9 +231,9 @@ function onSlotClick(id: StickerId) {
 }
 
 .slot.locked {
-  border: 2px dashed rgba(94, 68, 44, 0.38);
-  background: rgba(255, 250, 240, 0.46);
-  color: rgba(94, 68, 44, 0.42);
+  border: 1.6px dashed rgba(73, 102, 98, 0.32);
+  background: rgba(252, 251, 246, 0.52);
+  color: rgba(73, 102, 98, 0.38);
 }
 
 .thumb {

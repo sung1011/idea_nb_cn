@@ -202,12 +202,12 @@ const emit = defineEmits<{
   justify-content: space-between;
   gap: 10px;
   padding-bottom: 8px;
-  border-bottom: 1.5px dashed rgba(59, 42, 26, 0.16);
+  border-bottom: 1.5px dashed rgba(73, 102, 98, 0.24);
 }
 
 .head-note {
   margin: 0;
-  font-size: 0.94rem;
+  font-size: 0.92rem;
   font-weight: 750;
   color: var(--muted);
 }
@@ -229,9 +229,10 @@ const emit = defineEmits<{
 
 .label {
   margin-top: 6px;
-  font-size: 0.98rem;
+  font-size: 0.96rem;
   font-weight: 800;
-  color: #5b3f26;
+  color: var(--teal-dark);
+  letter-spacing: 0.02em;
 }
 
 .mastered-entry {
@@ -241,16 +242,16 @@ const emit = defineEmits<{
   gap: 10px;
   width: 100%;
   padding: 12px 14px;
-  border: 2.5px solid var(--line);
+  border: 1.8px solid var(--line-paper);
   border-radius: 18px;
-  background: linear-gradient(180deg, #fffdf9 0%, #f7e6cb 100%);
-  box-shadow: inset 0 2px 0 #ffffff, 0 4px 0 #9f7952;
+  background: linear-gradient(180deg, #fffefb 0%, #eff6f2 100%);
+  box-shadow: var(--bevel-paper);
   text-align: left;
 }
 
 .mastered-entry:active {
   transform: translateY(2px);
-  box-shadow: inset 0 2px 0 #ffffff, 0 2px 0 #9f7952;
+  box-shadow: 0 1px 0 #bfd3cc;
 }
 
 .entry-left {
@@ -271,15 +272,15 @@ const emit = defineEmits<{
 }
 
 .entry-sub.suggest {
-  color: #a85c18;
+  color: var(--vermilion-dark);
 }
 
 .entry-pill {
   flex-shrink: 0;
-  padding: 5px 12px;
-  border: 2px solid var(--line);
+  padding: 4px 12px;
+  border: 1.5px solid #93c8be;
   border-radius: 999px;
-  background: #e2f8f4;
+  background: var(--teal-wash);
   color: var(--teal-dark);
   font-size: 0.88rem;
   font-weight: 800;
@@ -291,15 +292,14 @@ const emit = defineEmits<{
 .danger,
 .ghost,
 .install {
-  min-height: 48px;
-  padding: 8px 14px 10px;
-  border: 2.5px solid var(--line);
+  min-height: 46px;
+  padding: 8px 14px 9px;
+  border: 1.8px solid var(--line-paper);
   border-radius: 16px;
-  background: linear-gradient(180deg, #fffdf9 0%, #f6e4c8 100%);
-  box-shadow:
-    inset 0 2px 0 #ffffff,
-    0 3px 0 #9f7952;
+  background: linear-gradient(180deg, #fffefb 0%, #f1f7f4 100%);
+  box-shadow: var(--bevel-paper);
   font-weight: 800;
+  color: var(--ink);
 }
 
 .back:active,
@@ -308,13 +308,12 @@ const emit = defineEmits<{
 .ghost:active,
 .install:active:not(:disabled) {
   transform: translateY(2px);
-  box-shadow:
-    inset 0 2px 0 rgba(255, 255, 255, 0.5),
-    0 1px 0 #9f7952;
+  box-shadow: 0 1px 0 #bfd3cc;
 }
 
 .chip.on {
-  background: linear-gradient(180deg, #3bb8a8 0%, #269284 100%);
+  border-color: #1f6f64;
+  background: linear-gradient(180deg, #43a496 0%, #2b8679 100%);
   color: #fffdf8;
   box-shadow: var(--bevel-teal);
 }
@@ -333,38 +332,37 @@ const emit = defineEmits<{
 
 .three-col .chip {
   font-size: 0.88rem;
-  padding: 8px 6px 10px;
+  padding: 8px 6px 9px;
 }
 
 .locked {
   padding: 12px 14px;
-  border: 2.5px solid var(--line);
-  border-radius: 18px;
-  background: linear-gradient(180deg, #fffdf9 0%, #f8ebd5 100%);
-  box-shadow:
-    inset 0 2px 0 #ffffff,
-    0 3px 0 #b18b62;
+  border: 1.8px solid var(--line-paper);
+  border-radius: 16px;
+  background: rgba(252, 251, 246, 0.86);
+  box-shadow: 0 2px 8px rgba(34, 62, 58, 0.05);
   font-weight: 700;
+  color: var(--muted);
 }
 
 .warn,
 .confirm p {
-  color: var(--coral-dark);
+  color: var(--vermilion-dark);
   font-weight: 700;
 }
 
 .confirm {
   margin-top: 4px;
   padding: 12px 14px;
-  border: 2.5px solid var(--line);
+  border: 1.8px solid rgba(214, 91, 74, 0.45);
   border-radius: 18px;
-  background: #fff3eb;
-  box-shadow: 0 3px 0 #b87e65;
+  background: var(--vermilion-wash);
+  box-shadow: 0 3px 10px rgba(214, 91, 74, 0.12);
 }
 
 .hint {
   color: var(--muted);
-  font-size: 0.88rem;
+  font-size: 0.86rem;
   font-weight: 650;
   line-height: 1.4;
 }
@@ -372,11 +370,10 @@ const emit = defineEmits<{
 .danger {
   margin-top: 6px;
   width: 100%;
-  background: linear-gradient(180deg, #f07e62 0%, #d95a3c 100%);
+  border-color: #9c3428;
+  background: linear-gradient(180deg, #e56d5c 0%, #cc4f3f 100%);
   color: #fffdf8;
-  box-shadow:
-    inset 0 2px 0 rgba(255, 255, 255, 0.35),
-    0 4px 0 #963922;
+  box-shadow: var(--bevel-seal);
 }
 
 .confirm .danger {
@@ -385,7 +382,8 @@ const emit = defineEmits<{
 
 .install {
   width: 100%;
-  background: linear-gradient(180deg, #3bb8a8 0%, #269284 100%);
+  border-color: #1f6f64;
+  background: linear-gradient(180deg, #43a496 0%, #2b8679 100%);
   color: #fffdf8;
   box-shadow: var(--bevel-teal);
 }
@@ -399,8 +397,8 @@ const emit = defineEmits<{
 
 .update-box {
   padding: 10px;
-  border: 2.5px solid var(--line);
-  border-radius: 20px;
-  background: rgba(255, 253, 248, 0.65);
+  border: 1.8px solid var(--line-paper);
+  border-radius: 18px;
+  background: rgba(252, 251, 246, 0.78);
 }
 </style>

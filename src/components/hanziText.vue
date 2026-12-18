@@ -27,7 +27,7 @@ defineProps<{
 .pinyin {
   font-family: var(--font-pinyin);
   font-weight: 800;
-  color: var(--muted);
+  color: var(--teal-dark);
   letter-spacing: 0.02em;
   line-height: 1.15;
 }

@@ -77,14 +77,14 @@ function onTap() {
   gap: 8px;
   width: 196px;
   padding: 13px 13px 12px;
-  border-radius: 36px;
-  border: 3px solid var(--line);
-  background: linear-gradient(180deg, #fffdf6 0%, #f5deb4 100%);
+  border-radius: 32px;
+  border: 2px solid #96b9ae;
+  background: linear-gradient(180deg, #fffefb 0%, #e7f3ee 100%);
   box-shadow:
-    inset 0 3px 0 #ffffff,
-    inset 0 -4px 0 #e3c088,
-    0 6px 0 #b88b4a,
-    0 14px 28px rgba(217, 159, 67, 0.34);
+    inset 0 2px 0 #ffffff,
+    inset 0 -3px 0 #c1dcd2,
+    0 5px 0 #89aea2,
+    0 14px 28px rgba(34, 62, 58, 0.16);
   animation: pop 0.45s cubic-bezier(0.22, 1.25, 0.36, 1);
 }
 
@@ -97,17 +97,19 @@ function onTap() {
   height: 146px;
   display: grid;
   place-items: center;
-  border-radius: 26px;
-  border: 2.2px solid #7d572e;
-  background: radial-gradient(circle at 50% 38%, #fff8e6 0%, #f4cf8e 100%);
-  box-shadow: inset 0 3px 7px rgba(138, 92, 36, 0.2);
+  border-radius: 24px;
+  border: 1.8px solid rgba(214, 91, 74, 0.32);
+  background:
+    var(--mizige-bg),
+    radial-gradient(circle at 50% 38%, #fffefb 0%, #f6f7f0 100%);
+  box-shadow: inset 0 2px 6px rgba(55, 96, 89, 0.1);
 }
 
 .art {
   display: block;
   width: 106px;
   height: 106px;
-  filter: drop-shadow(0 4px 6px rgba(59, 42, 26, 0.16));
+  filter: drop-shadow(0 4px 6px rgba(34, 62, 58, 0.14));
 }
 
 .caption {
@@ -120,7 +122,7 @@ function onTap() {
   font-family: var(--font-pinyin);
   font-size: 0.85rem;
   font-weight: 800;
-  color: var(--muted);
+  color: var(--teal-dark);
 }
 
 .cap-row {
@@ -131,8 +133,8 @@ function onTap() {
 
 .cap-char {
   font-family: var(--font-hanzi);
-  font-size: 1.45rem;
-  color: var(--teal-dark);
+  font-size: 1.48rem;
+  color: var(--vermilion-dark);
 }
 
 .cap-name {

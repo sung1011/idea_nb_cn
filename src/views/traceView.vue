@@ -591,29 +591,29 @@ onUnmounted(() => {
               @pointercancel="onPointerCancel"
             >
               <defs>
-                <radialGradient id="trace-sand-bg" cx="50%" cy="42%" r="68%">
-                  <stop offset="0%" stop-color="#fffbf2" />
-                  <stop offset="68%" stop-color="#f9ecd3" />
-                  <stop offset="100%" stop-color="#f0dab4" />
+                <radialGradient id="trace-sand-bg" cx="50%" cy="42%" r="70%">
+                  <stop offset="0%" stop-color="#fffefb" />
+                  <stop offset="72%" stop-color="#faf8f0" />
+                  <stop offset="100%" stop-color="#eef3eb" />
                 </radialGradient>
 
                 <radialGradient id="trace-firefly-glow" cx="50%" cy="50%" r="50%">
                   <stop offset="0%" stop-color="#fff8b8" stop-opacity="0.96" />
-                  <stop offset="48%" stop-color="#ffd166" stop-opacity="0.62" />
-                  <stop offset="100%" stop-color="#f4a261" stop-opacity="0" />
+                  <stop offset="48%" stop-color="#f7c85c" stop-opacity="0.62" />
+                  <stop offset="100%" stop-color="#e6a83a" stop-opacity="0" />
                 </radialGradient>
 
                 <radialGradient id="trace-win-aura" cx="50%" cy="50%" r="50%">
-                  <stop offset="0%" stop-color="#fff4b8" stop-opacity="0.65" />
-                  <stop offset="70%" stop-color="#7be6d8" stop-opacity="0.18" />
-                  <stop offset="100%" stop-color="#7be6d8" stop-opacity="0" />
+                  <stop offset="0%" stop-color="#fff1b0" stop-opacity="0.62" />
+                  <stop offset="68%" stop-color="#7be0cf" stop-opacity="0.2" />
+                  <stop offset="100%" stop-color="#7be0cf" stop-opacity="0" />
                 </radialGradient>
               </defs>
 
-              <!-- 暖阳细沙底板 -->
+              <!-- 温润月白宣纸底板 -->
               <rect x="0" y="0" width="100" height="100" rx="10" fill="url(#trace-sand-bg)" />
 
-              <!-- 细沙微粒 -->
+              <!-- 极淡宣纸纤维斑点 -->
               <g pointer-events="none" aria-hidden="true">
                 <circle
                   v-for="(speck, idx) in SAND_SPECKS"
@@ -621,8 +621,8 @@ onUnmounted(() => {
                   :cx="speck.x"
                   :cy="speck.y"
                   :r="speck.r"
-                  fill="#b58754"
-                  :opacity="speck.o"
+                  fill="#8fb0a5"
+                  :opacity="speck.o * 0.72"
                 />
               </g>
 
@@ -637,31 +637,31 @@ onUnmounted(() => {
                 pointer-events="none"
               />
 
-              <!-- 柔和虚线米字格 -->
+              <!-- 朱红虚线米字格 -->
               <g
                 class="mizige"
-                stroke="#b08758"
-                stroke-opacity="0.34"
-                stroke-width="0.7"
+                stroke="#d65b4a"
+                stroke-opacity="0.3"
+                stroke-width="0.72"
                 stroke-dasharray="2.4 2.4"
                 fill="none"
                 pointer-events="none"
               >
-                <rect x="8" y="8" width="84" height="84" rx="5" stroke-dasharray="none" stroke-opacity="0.28" />
+                <rect x="8" y="8" width="84" height="84" rx="4" stroke-dasharray="none" stroke-opacity="0.34" />
                 <line x1="50" y1="8" x2="50" y2="92" />
                 <line x1="8" y1="50" x2="92" y2="50" />
-                <line x1="8" y1="8" x2="92" y2="92" stroke-opacity="0.22" />
-                <line x1="92" y1="8" x2="8" y2="92" stroke-opacity="0.22" />
+                <line x1="8" y1="8" x2="92" y2="92" stroke-opacity="0.2" />
+                <line x1="92" y1="8" x2="8" y2="92" stroke-opacity="0.2" />
               </g>
 
-              <!-- 1. 全字沙槽轮廓（浅暖沙棕色） -->
+              <!-- 1. 全字淡青水墨字帖底影 -->
               <g class="ghost-layer" fill="none" pointer-events="none">
                 <path
                   v-for="(d, idx) in ghostPaths"
                   :key="`ghost-${idx}`"
                   :d="d"
-                  stroke="#d5b890"
-                  stroke-opacity="0.54"
+                  stroke="#c2d6cf"
+                  stroke-opacity="0.62"
                   stroke-width="10"
                   stroke-linecap="round"
                   stroke-linejoin="round"
@@ -670,15 +670,15 @@ onUnmounted(() => {
                   v-for="(d, idx) in ghostPaths"
                   :key="`ghost-inner-${idx}`"
                   :d="d"
-                  stroke="#e7cfa9"
-                  stroke-opacity="0.45"
+                  stroke="#dfece7"
+                  stroke-opacity="0.52"
                   stroke-width="6.2"
                   stroke-linecap="round"
                   stroke-linejoin="round"
                 />
               </g>
 
-              <!-- 2. 已写好的笔画（温润深咖墨色） -->
+              <!-- 2. 已写好的笔画（温润松烟墨色） -->
               <g
                 class="completed-layer"
                 :class="{ celebrating: feedback.mood === 'correct' }"
@@ -689,8 +689,8 @@ onUnmounted(() => {
                   v-for="(d, idx) in completedPaths"
                   :key="`done-glow-${idx}`"
                   :d="d"
-                  :stroke="feedback.mood === 'correct' ? '#ffd166' : '#f4d39e'"
-                  :stroke-opacity="feedback.mood === 'correct' ? 0.72 : 0.4"
+                  :stroke="feedback.mood === 'correct' ? '#f7c85c' : '#b7dfd5'"
+                  :stroke-opacity="feedback.mood === 'correct' ? 0.72 : 0.48"
                   stroke-width="11.5"
                   stroke-linecap="round"
                   stroke-linejoin="round"
@@ -699,7 +699,7 @@ onUnmounted(() => {
                   v-for="(d, idx) in completedPaths"
                   :key="`done-${idx}`"
                   :d="d"
-                  stroke="#3b2a1a"
+                  stroke="#223433"
                   stroke-width="8.6"
                   stroke-linecap="round"
                   stroke-linejoin="round"
@@ -708,7 +708,7 @@ onUnmounted(() => {
                   v-for="(d, idx) in completedPaths"
                   :key="`done-sheen-${idx}`"
                   :d="d"
-                  stroke="#634830"
+                  stroke="#496a67"
                   stroke-opacity="0.38"
                   stroke-width="2"
                   stroke-linecap="round"
@@ -977,23 +977,16 @@ onUnmounted(() => {
   display: grid;
   gap: 10px;
   padding: 10px 12px;
-  border: 2.8px solid var(--line);
-  border-radius: 24px;
-  background:
-    repeating-linear-gradient(
-      90deg,
-      rgba(176, 127, 74, 0.08) 0px,
-      rgba(176, 127, 74, 0.08) 2px,
-      transparent 2px,
-      transparent 16px
-    ),
-    linear-gradient(180deg, #fffdf8 0%, #f5e2c2 100%);
+  border: 1.8px solid var(--line-paper);
+  border-radius: 22px;
+  background: linear-gradient(180deg, #fffefb 0%, #eff6f2 100%);
   box-shadow: var(--bevel-wood);
 }
 
 .target-card.solved {
+  border-color: var(--teal);
   box-shadow:
-    0 0 0 4px rgba(62, 184, 169, 0.45),
+    0 0 0 4px rgba(72, 169, 155, 0.3),
     var(--bevel-wood);
 }
 
@@ -1010,12 +1003,14 @@ onUnmounted(() => {
   min-width: 66px;
   min-height: 66px;
   padding: 4px 10px;
-  border: 2.5px solid var(--line);
-  border-radius: 18px;
-  background: radial-gradient(circle at 50% 35%, #fffef9 0%, #faebd2 100%);
+  border: 1.8px solid rgba(214, 91, 74, 0.34);
+  border-radius: 16px;
+  background:
+    var(--mizige-bg),
+    radial-gradient(circle at 50% 35%, #fffefb 0%, #f8f6ee 100%);
   box-shadow:
-    inset 0 2px 0 #ffffff,
-    0 3px 0 #b18a61;
+    inset 0 1px 0 #ffffff,
+    0 3px 8px rgba(34, 62, 58, 0.08);
 }
 
 .target-meta {
@@ -1027,7 +1022,7 @@ onUnmounted(() => {
 
 .target-word {
   font-size: 1.05rem;
-  font-weight: 900;
+  font-weight: 800;
   color: var(--ink);
   line-height: 1.15;
 }
@@ -1035,13 +1030,13 @@ onUnmounted(() => {
 .stroke-pill {
   display: inline-flex;
   align-items: center;
-  padding: 3px 10px;
+  padding: 2px 10px;
   border-radius: 999px;
-  border: 2px solid rgba(59, 42, 26, 0.22);
-  background: #fff9ec;
-  font-size: 0.84rem;
+  border: 1.4px solid var(--line-paper);
+  background: #f5faf7;
+  font-size: 0.82rem;
   font-weight: 800;
-  color: var(--muted);
+  color: var(--teal-dark);
   white-space: nowrap;
 }
 
@@ -1052,21 +1047,23 @@ onUnmounted(() => {
 }
 
 .stroke-dot {
-  width: 11px;
-  height: 11px;
+  width: 10px;
+  height: 10px;
   border-radius: 50%;
-  border: 2px solid var(--line);
-  background: #f6e7cf;
+  border: 1.6px solid #8eb1a7;
+  background: #f4f8f5;
 }
 
 .stroke-dot.done {
+  border-color: #1f6f64;
   background: var(--teal);
 }
 
 .stroke-dot.active {
-  background: #ffd166;
-  transform: scale(1.18);
-  box-shadow: 0 0 0 2px rgba(244, 162, 97, 0.45);
+  border-color: #b44334;
+  background: var(--vermilion-light);
+  transform: scale(1.2);
+  box-shadow: 0 0 0 2.5px rgba(214, 91, 74, 0.28);
 }
 
 .target-art,
@@ -1076,9 +1073,9 @@ onUnmounted(() => {
   display: grid;
   place-items: center;
   padding: 4px;
-  border-radius: 18px;
-  border: 2.2px solid rgba(59, 42, 26, 0.22);
-  background: radial-gradient(circle at 50% 38%, #fffef9 0%, #fcebd0 100%);
+  border-radius: 16px;
+  border: 1.6px solid var(--line-paper);
+  background: radial-gradient(circle at 50% 38%, #fffefb 0%, #eef5f1 100%);
   flex-shrink: 0;
 }
 
@@ -1101,12 +1098,10 @@ onUnmounted(() => {
   gap: 6px;
   min-height: 44px;
   padding: 6px 12px 8px;
-  border: 2.5px solid var(--line);
+  border: 1.8px solid var(--line-paper);
   border-radius: 999px;
-  background: linear-gradient(180deg, #fffdf9 0%, #f7e6cb 100%);
-  box-shadow:
-    inset 0 2px 0 #ffffff,
-    0 3px 0 #9f7952;
+  background: linear-gradient(180deg, #fffefb 0%, #f1f7f4 100%);
+  box-shadow: var(--bevel-paper);
   font-size: 0.92rem;
   font-weight: 800;
   white-space: nowrap;
@@ -1121,11 +1116,12 @@ onUnmounted(() => {
 }
 
 .speak-pill {
-  background: linear-gradient(180deg, #fffdf9 0%, #e4f7f4 100%);
+  border-color: #93c8be;
+  background: linear-gradient(180deg, #fffefb 0%, #e1f3ef 100%);
   color: var(--teal-dark);
   box-shadow:
-    inset 0 2px 0 #ffffff,
-    0 3px 0 #1f746a;
+    inset 0 1px 0 #ffffff,
+    0 3px 0 #82b9ae;
 }
 
 .speak-pill.invite {
@@ -1133,25 +1129,26 @@ onUnmounted(() => {
 }
 
 .speak-pill.speaking {
-  background: linear-gradient(180deg, #dcf8f3 0%, #b5ece3 100%);
+  background: linear-gradient(180deg, #dcf4ef 0%, #b9e6dd 100%);
   box-shadow:
-    0 0 0 3px rgba(42, 157, 143, 0.35),
-    0 3px 0 #1f746a;
+    0 0 0 3px rgba(47, 139, 126, 0.28),
+    0 3px 0 #82b9ae;
 }
 
 .demo-pill {
-  background: linear-gradient(180deg, #fffdf4 0%, #ffe7b3 100%);
-  color: #6b4312;
+  border-color: #e4c686;
+  background: linear-gradient(180deg, #fffdf6 0%, #fcf0cf 100%);
+  color: var(--gold-dark);
   box-shadow:
-    inset 0 2px 0 #ffffff,
-    0 3px 0 #b87c35;
+    inset 0 1px 0 #ffffff,
+    0 3px 0 #d4b06b;
 }
 
 .demo-pill.pulsing {
   box-shadow:
-    0 0 0 4px rgba(255, 209, 102, 0.65),
-    inset 0 2px 0 #ffffff,
-    0 3px 0 #b87c35;
+    0 0 0 4px rgba(230, 168, 58, 0.45),
+    inset 0 1px 0 #ffffff,
+    0 3px 0 #d4b06b;
 }
 
 .trace-note {
@@ -1160,72 +1157,66 @@ onUnmounted(() => {
   padding: 6px 14px;
   border-radius: 16px;
   text-align: center;
-  font-size: 0.92rem;
+  font-size: 0.91rem;
   font-weight: 800;
   color: var(--muted);
-  background: rgba(255, 253, 248, 0.8);
-  border: 2px solid rgba(59, 42, 26, 0.14);
+  background: rgba(252, 251, 246, 0.86);
+  border: 1.5px solid var(--line-soft);
 }
 
 .trace-note.correct {
   color: var(--teal-dark);
-  background: #e1f8f4;
+  background: var(--teal-wash);
   border-color: var(--teal);
 }
 
 .trace-note.encourage {
-  color: #7c4a12;
-  background: #fff5df;
+  color: var(--gold-dark);
+  background: var(--gold-wash);
   border-color: var(--gold);
 }
 
-/* ===== 木质萤火虫描红沙盘 ===== */
+/* ===== 青瓷玉竹描红宣纸字帖 ===== */
 .sand-frame {
   position: relative;
   width: min(100%, 348px);
   margin: 0 auto;
-  padding: 14px;
-  border: 3px solid var(--line);
-  border-radius: 30px;
+  padding: 13px;
+  border: 2px solid #96b9ae;
+  border-radius: 28px;
   background:
-    repeating-linear-gradient(
-      90deg,
-      rgba(157, 113, 68, 0.1) 0px,
-      rgba(157, 113, 68, 0.1) 3px,
-      transparent 3px,
-      transparent 18px
-    ),
-    linear-gradient(180deg, #e7c28e 0%, #cf9d63 55%, #b98249 100%);
+    radial-gradient(ellipse 80% 45% at 50% 0%, rgba(255, 255, 255, 0.65) 0%, transparent 72%),
+    linear-gradient(180deg, #e0efe9 0%, #c4dfd6 55%, #aed1c5 100%);
   box-shadow:
-    inset 0 3px 0 rgba(255, 250, 236, 0.68),
-    inset 0 -5px 0 rgba(97, 61, 29, 0.3),
-    0 6px 0 #8a5d32,
-    0 12px 24px rgba(59, 42, 26, 0.16);
+    inset 0 2px 0 rgba(255, 255, 255, 0.78),
+    inset 0 -4px 0 rgba(78, 122, 111, 0.2),
+    0 5px 0 #89aea2,
+    0 14px 28px rgba(34, 62, 58, 0.12);
 }
 
 .sand-frame.solved {
+  border-color: var(--teal);
   box-shadow:
-    0 0 0 4px rgba(62, 184, 169, 0.55),
-    0 0 24px rgba(255, 209, 102, 0.65),
-    inset 0 3px 0 rgba(255, 250, 236, 0.68),
-    0 6px 0 #1b6b61;
+    0 0 0 4px rgba(72, 169, 155, 0.36),
+    0 0 24px rgba(247, 200, 92, 0.45),
+    inset 0 2px 0 rgba(255, 255, 255, 0.78),
+    0 5px 0 #1f6f64;
 }
 
 .sand-frame.guiding {
   box-shadow:
-    0 0 0 4px rgba(255, 209, 102, 0.62),
-    inset 0 3px 0 rgba(255, 250, 236, 0.68),
-    0 6px 0 #8a5d32;
+    0 0 0 4px rgba(230, 168, 58, 0.42),
+    inset 0 2px 0 rgba(255, 255, 255, 0.78),
+    0 5px 0 #89aea2;
 }
 
 .wood-peg {
   position: absolute;
-  width: 8px;
-  height: 8px;
+  width: 7px;
+  height: 7px;
   border-radius: 50%;
-  background: #9f6d3d;
-  border: 1.5px solid rgba(59, 42, 26, 0.55);
-  box-shadow: inset 0 1px 0 rgba(255, 240, 214, 0.5);
+  background: radial-gradient(circle at 35% 30%, #fffdf8 0%, #7ba69a 100%);
+  border: 1.2px solid rgba(47, 94, 86, 0.45);
   pointer-events: none;
 }
 
@@ -1253,13 +1244,13 @@ onUnmounted(() => {
   position: relative;
   width: 100%;
   aspect-ratio: 1;
-  border: 2.8px solid var(--line);
-  border-radius: 20px;
+  border: 2px solid #9bbab0;
+  border-radius: 18px;
   overflow: hidden;
-  background: #f9ecd3;
+  background: #fffefb;
   box-shadow:
-    inset 0 5px 12px rgba(133, 91, 47, 0.26),
-    0 2px 0 rgba(255, 250, 236, 0.55);
+    inset 0 3px 10px rgba(47, 94, 86, 0.12),
+    0 1px 0 rgba(255, 255, 255, 0.75);
 }
 
 .sand-svg {
@@ -1306,24 +1297,24 @@ onUnmounted(() => {
   position: absolute;
   right: 10px;
   bottom: 10px;
-  width: 72px;
-  height: 72px;
+  width: 70px;
+  height: 70px;
   display: grid;
   place-items: center;
   padding: 6px;
   border-radius: 50%;
-  border: 2.8px solid var(--line);
-  background: radial-gradient(circle at 38% 32%, #fffef8 0%, #ffeab8 100%);
+  border: 2px solid var(--teal);
+  background: radial-gradient(circle at 38% 32%, #fffefb 0%, #e4f5f0 100%);
   box-shadow:
-    0 0 0 3px rgba(62, 184, 169, 0.45),
-    0 4px 10px rgba(59, 42, 26, 0.22);
+    0 0 0 3px rgba(72, 169, 155, 0.28),
+    0 6px 14px rgba(29, 100, 91, 0.2);
   pointer-events: none;
   animation: badge-hop 0.5s cubic-bezier(0.22, 1.35, 0.36, 1);
 }
 
 .badge-art {
-  width: 52px;
-  height: 52px;
+  width: 50px;
+  height: 50px;
 }
 
 .badge-star {
@@ -1335,15 +1326,15 @@ onUnmounted(() => {
   position: absolute;
   top: -4px;
   right: -4px;
-  width: 26px;
-  height: 26px;
+  width: 25px;
+  height: 25px;
   display: grid;
   place-items: center;
   border-radius: 50%;
-  border: 2.2px solid var(--line);
-  background: var(--teal);
+  border: 2px solid #9c3428;
+  background: var(--vermilion);
   color: #fffdf8;
-  font-size: 0.95rem;
+  font-size: 0.9rem;
   font-weight: 900;
 }
 
@@ -1411,15 +1402,15 @@ onUnmounted(() => {
   0%,
   100% {
     box-shadow:
-      0 0 0 0 rgba(42, 157, 143, 0.45),
-      inset 0 2px 0 #ffffff,
-      0 3px 0 #1f746a;
+      0 0 0 0 rgba(47, 139, 126, 0.38),
+      inset 0 1px 0 #ffffff,
+      0 3px 0 #82b9ae;
   }
   50% {
     box-shadow:
-      0 0 0 6px rgba(42, 157, 143, 0),
-      inset 0 2px 0 #ffffff,
-      0 3px 0 #1f746a;
+      0 0 0 6px rgba(47, 139, 126, 0),
+      inset 0 1px 0 #ffffff,
+      0 3px 0 #82b9ae;
   }
 }
 
