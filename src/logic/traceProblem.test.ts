@@ -21,13 +21,19 @@ function seededRng(seed = 101): () => number {
 }
 
 describe('traceBank integrity', () => {
-  it('contains 16 unique beginner characters with valid 0..100 stroke coordinates', () => {
-    expect(TRACE_BANK).toHaveLength(16)
+  it('contains 40 unique beginner characters with valid 0..100 stroke coordinates', () => {
+    expect(TRACE_BANK).toHaveLength(40)
 
     const expectedCounts: Record<string, number> = {
       一: 1,
       二: 2,
       三: 3,
+      四: 5,
+      五: 4,
+      六: 4,
+      七: 2,
+      八: 2,
+      九: 2,
       十: 2,
       人: 2,
       大: 3,
@@ -41,6 +47,24 @@ describe('traceBank integrity', () => {
       土: 3,
       上: 3,
       下: 3,
+      小: 3,
+      女: 3,
+      门: 3,
+      马: 3,
+      天: 4,
+      云: 4,
+      牛: 4,
+      手: 4,
+      心: 4,
+      少: 4,
+      车: 4,
+      风: 4,
+      书: 4,
+      田: 5,
+      石: 5,
+      白: 5,
+      瓜: 5,
+      目: 5,
     }
 
     const ids = new Set<string>()

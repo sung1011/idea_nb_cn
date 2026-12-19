@@ -2,6 +2,7 @@
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import hanziArt from '../components/hanziArt.vue'
 import hanziText from '../components/hanziText.vue'
+import praiseStamp from '../components/praiseStamp.vue'
 import progressLabel from '../components/progressLabel.vue'
 import type { TraceEntry, TracePoint, TraceStroke } from '../data/traceBank'
 import {
@@ -540,6 +541,7 @@ onUnmounted(() => {
           <span class="wood-peg tr" aria-hidden="true" />
           <span class="wood-peg bl" aria-hidden="true" />
           <span class="wood-peg br" aria-hidden="true" />
+          <praise-stamp v-if="feedback.mood === 'correct'" :seed="index" />
 
           <div class="sand-bed">
             <svg

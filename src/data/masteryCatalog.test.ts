@@ -21,13 +21,13 @@ function seededRng(seed = 17): () => number {
   }
 }
 
-describe('masteryCatalog and masteredIds filtering across all 5 modes', () => {
-  it('unifies all 64 unique learnable characters across HANZI_BANK (60) and TRACE_BANK (16)', () => {
-    expect(ALL_LEARNABLE_CHARS).toHaveLength(64)
-    expect(LEARNABLE_GROUPS.map((g) => g.items.length)).toEqual([4, 24, 24, 12])
+describe('masteryCatalog and masteredIds filtering across all 6 modes', () => {
+  it('unifies all 160 unique learnable characters across HANZI_BANK (150) and TRACE_BANK (40)', () => {
+    expect(ALL_LEARNABLE_CHARS).toHaveLength(160)
+    expect(LEARNABLE_GROUPS.map((g) => g.items.length)).toEqual([10, 24, 24, 12, 30, 30, 30])
 
     const idSet = new Set(ALL_LEARNABLE_CHARS.map((item) => item.id))
-    expect(idSet.size).toBe(64)
+    expect(idSet.size).toBe(160)
 
     for (const h of HANZI_BANK) expect(isLearnableId(h.id)).toBe(true)
     for (const t of TRACE_BANK) expect(isLearnableId(t.id)).toBe(true)

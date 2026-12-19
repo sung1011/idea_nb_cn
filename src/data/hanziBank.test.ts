@@ -8,16 +8,19 @@ import {
 import { MARKET_PHRASES } from './marketPhrases'
 
 describe('hanziBank and marketPhrases integrity', () => {
-  it('contains 60 unique characters across 3 progressive tiers', () => {
-    expect(HANZI_BANK).toHaveLength(60)
+  it('contains 150 unique characters across 6 progressive tiers', () => {
+    expect(HANZI_BANK).toHaveLength(150)
     expect(hanziForScope('tier1')).toHaveLength(24)
     expect(hanziForScope('tier2')).toHaveLength(48)
-    expect(hanziForScope('all')).toHaveLength(60)
+    expect(hanziForScope('tier3')).toHaveLength(60)
+    expect(hanziForScope('tier4')).toHaveLength(90)
+    expect(hanziForScope('tier5')).toHaveLength(120)
+    expect(hanziForScope('all')).toHaveLength(150)
 
     const ids = new Set(HANZI_BANK.map((e) => e.id))
     const chars = new Set(HANZI_BANK.map((e) => e.char))
-    expect(ids.size).toBe(60)
-    expect(chars.size).toBe(60)
+    expect(ids.size).toBe(150)
+    expect(chars.size).toBe(150)
   })
 
   it('provides 24 pictograph characters with kid-friendly morph hints', () => {

@@ -16,6 +16,7 @@ import masteredWordsView from './views/masteredWordsView.vue'
 import parentSettingsView from './views/parentSettingsView.vue'
 import pictoView from './views/pictoView.vue'
 import sandView from './views/sandView.vue'
+import storyView from './views/storyView.vue'
 import traceView from './views/traceView.vue'
 
 const PARENT_HOLD_MS = 1000
@@ -423,6 +424,29 @@ onUnmounted(() => {
         @tap-shelf="session.tapShelfTile"
         @remove-slot="session.removeBasketSlot"
         @submit="session.submitMarketBasket"
+      />
+
+      <story-view
+        v-else-if="
+          session.state.activePlay === 'story' &&
+          session.state.story &&
+          session.storyQuestion.value &&
+          session.storySentence.value
+        "
+        :question="session.storyQuestion.value"
+        :sentence="session.storySentence.value"
+        :index="session.state.story.index"
+        :total="session.state.story.questions.length"
+        :hint-shown="session.state.story.hintShown"
+        :show-pinyin="session.state.showPinyin"
+        :busy="session.state.busy"
+        :speaking="session.state.speaking"
+        :prompt-heard="session.state.promptHeard"
+        :feedback="session.state.feedback"
+        @speak="session.speakCurrentPrompt(true)"
+        @toggle-hint="session.toggleStoryHint"
+        @tap-token="session.speakStoryToken"
+        @pick="session.pickStoryOption"
       />
     </main>
 

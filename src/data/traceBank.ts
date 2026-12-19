@@ -1,3 +1,5 @@
+import { TRACE_BANK_EXTRA } from './traceBankExtra'
+
 export type TracePoint = readonly [number, number]
 
 export type TraceStroke = {
@@ -17,7 +19,7 @@ export type TraceEntry = {
   strokes: readonly TraceStroke[]
 }
 
-export const TRACE_BANK: readonly TraceEntry[] = [
+const BASE_TRACE_BANK: readonly TraceEntry[] = [
   {
     id: 'yi',
     char: '一',
@@ -221,6 +223,8 @@ export const TRACE_BANK: readonly TraceEntry[] = [
     ],
   },
 ]
+
+export const TRACE_BANK: readonly TraceEntry[] = [...BASE_TRACE_BANK, ...TRACE_BANK_EXTRA]
 
 const BY_ID = new Map<string, TraceEntry>(TRACE_BANK.map((entry) => [entry.id, entry]))
 

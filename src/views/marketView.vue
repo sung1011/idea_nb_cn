@@ -2,6 +2,7 @@
 import { computed } from 'vue'
 import hanziArt from '../components/hanziArt.vue'
 import hanziText from '../components/hanziText.vue'
+import praiseStamp from '../components/praiseStamp.vue'
 import progressLabel from '../components/progressLabel.vue'
 import { getHanziById, type HanziEntry } from '../data/hanziBank'
 import type { MarketPhrase } from '../data/marketPhrases'
@@ -121,6 +122,7 @@ const basketFull = computed(() => props.basket[0] !== null && props.basket[1] !=
 
         <!-- 购物篮（两格） -->
         <div class="basket-box" :class="{ win: feedback.mood === 'correct' }">
+          <praise-stamp v-if="feedback.mood === 'correct'" :seed="index" />
           <div class="basket-slots">
             <button
               v-for="slotIdx in ([0, 1] as const)"
@@ -314,6 +316,7 @@ const basketFull = computed(() => props.basket[0] !== null && props.basket[1] !=
 }
 
 .basket-box {
+  position: relative;
   display: grid;
   gap: 7px;
   padding: 10px 12px;

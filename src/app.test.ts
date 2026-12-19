@@ -59,13 +59,15 @@ describe('一起认 app UI flows', () => {
       'sand',
       'fish',
       'market',
+      'story',
     ])
     const tabs = Array.from(dock.querySelectorAll('[data-play-tab]')) as HTMLButtonElement[]
-    expect(tabs.length).toBe(5)
+    expect(tabs.length).toBe(6)
     expect(tabs[0]?.dataset.playTab).toBe('trace')
     expect(tabs[1]?.dataset.playTab).toBe('picto')
+    expect(tabs[5]?.dataset.playTab).toBe('story')
 
-    // 依次点击全部 5 个玩法书签，验证都能正常挂载对应视图
+    // 依次点击全部 6 个玩法书签，验证都能正常挂载对应视图
     for (const item of PLAY_OPTIONS) {
       const tab = container.querySelector(`[data-play-tab="${item.id}"]`) as HTMLButtonElement
       tab.click()
@@ -109,7 +111,7 @@ describe('一起认 app UI flows', () => {
     try {
       globalThis.fetch = vi.fn().mockResolvedValue(
         new Response(
-          JSON.stringify([{ id: 'v0.5.0', version: '0.5.0', date: '2026-12-19', summary: 'p0' }]),
+          JSON.stringify([{ id: 'v0.6.0', version: '0.6.0', date: '2026-12-19', summary: 'p1' }]),
           { status: 200, headers: { 'Content-Type': 'application/json' } },
         ),
       ) as typeof fetch
@@ -130,7 +132,7 @@ describe('一起认 app UI flows', () => {
       await nextTick()
 
       expect(container.querySelector('[data-mastered-view]')).not.toBeNull()
-      expect(container.querySelectorAll('[data-master-tile]').length).toBe(64)
+      expect(container.querySelectorAll('[data-master-tile]').length).toBe(160)
       expect(container.querySelector('[data-master-suggest-box]')).not.toBeNull()
 
       // 切到「📌 挑今日重点」模式并勾选「红」
@@ -159,7 +161,7 @@ describe('一起认 app UI flows', () => {
       ;(container.querySelector('[data-mastered-back]') as HTMLButtonElement).click()
       await nextTick()
       expect(container.querySelector('[data-settings-view]')).not.toBeNull()
-      expect(container.querySelector('[data-mastered-summary]')?.textContent).toContain('1 / 64')
+      expect(container.querySelector('[data-mastered-summary]')?.textContent).toContain('1 / 160')
       ;(container.querySelector('[data-settings-back]') as HTMLButtonElement).click()
       await nextTick()
 

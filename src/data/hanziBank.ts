@@ -1,4 +1,6 @@
-export type HanziTier = 1 | 2 | 3
+import { HANZI_BANK_EXTRA } from './hanziBankExtra'
+
+export type HanziTier = 1 | 2 | 3 | 4 | 5 | 6
 
 export type HanziTheme = 'nature' | 'animal' | 'food' | 'body' | 'life' | 'color' | 'describe'
 
@@ -18,23 +20,28 @@ export type HanziEntry = {
   pictoHint?: string
   /** 是否进入「象形魔术窗」24 精选象形字池 */
   picto: boolean
-  /** 卡片装饰主题色（暖木绘本色系） */
+  /** 卡片装饰主题色（东方绘本水彩色系） */
   accent: string
+  /** 扩展字库水彩圆章小插图符号 */
+  emoji?: string
 }
 
-export type BankScope = 'tier1' | 'tier2' | 'all'
+export type BankScope = 'tier1' | 'tier2' | 'tier3' | 'tier4' | 'tier5' | 'all'
 
 export const BANK_SCOPE_OPTIONS: readonly {
   id: BankScope
   label: string
   note: string
 }[] = [
-  { id: 'tier1', label: '启蒙 24 字', note: '高频象形与自然字，最适合零基础起步' },
-  { id: 'tier2', label: '生活 48 字', note: '加入动物、水果、家人与日常用品' },
-  { id: 'all', label: '全部 60 字', note: '再加颜色、大小方位与常用动作' },
+  { id: 'tier1', label: '启蒙 24 字', note: '第 1 册：高频象形与自然字，最适合零基础起步' },
+  { id: 'tier2', label: '生活 48 字', note: '第 2 册：加入动物、水果、家人与日常用品' },
+  { id: 'tier3', label: '基础 60 字', note: '第 3 册：再加颜色、大小方位与常用动作' },
+  { id: 'tier4', label: '家人 90 字', note: '第 4 册：扩展家人称呼、五官身体与生活动作' },
+  { id: 'tier5', label: '自然 120 字', note: '第 5 册：扩展春夏秋冬、河海雷电与草木花果' },
+  { id: 'all', label: '全部 150 字', note: '第 6 册全库：再加动物园伙伴与生活学习器物' },
 ]
 
-export const HANZI_BANK: readonly HanziEntry[] = [
+const BASE_HANZI_BANK: readonly HanziEntry[] = [
   // ===== Tier 1: 24 个经典象形与自然核心字（全量支持魔术窗） =====
   {
     id: 'ri',
@@ -786,6 +793,8 @@ export const HANZI_BANK: readonly HanziEntry[] = [
   },
 ]
 
+export const HANZI_BANK: readonly HanziEntry[] = [...BASE_HANZI_BANK, ...HANZI_BANK_EXTRA]
+
 const BY_ID = new Map<string, HanziEntry>(HANZI_BANK.map((entry) => [entry.id, entry]))
 const BY_CHAR = new Map<string, HanziEntry>(HANZI_BANK.map((entry) => [entry.char, entry]))
 
@@ -798,12 +807,22 @@ export function getHanziByChar(char: string): HanziEntry | undefined {
 }
 
 export function isBankScope(value: unknown): value is BankScope {
-  return value === 'tier1' || value === 'tier2' || value === 'all'
+  return (
+    value === 'tier1' ||
+    value === 'tier2' ||
+    value === 'tier3' ||
+    value === 'tier4' ||
+    value === 'tier5' ||
+    value === 'all'
+  )
 }
 
 export function hanziForScope(scope: BankScope): HanziEntry[] {
   if (scope === 'tier1') return HANZI_BANK.filter((item) => item.tier === 1)
   if (scope === 'tier2') return HANZI_BANK.filter((item) => item.tier <= 2)
+  if (scope === 'tier3') return HANZI_BANK.filter((item) => item.tier <= 3)
+  if (scope === 'tier4') return HANZI_BANK.filter((item) => item.tier <= 4)
+  if (scope === 'tier5') return HANZI_BANK.filter((item) => item.tier <= 5)
   return HANZI_BANK.slice()
 }
 

@@ -23,7 +23,7 @@ const emit = defineEmits<{
       当前已毕业 {{ masteredCount }} 个字。可以放回部分字继续练，或者直接全字巩固玩一局！
     </p>
     <p v-if="(play === 'sand' || play === 'fish') && bankScope !== 'all'" class="scope-tip">
-      小提示：也可以去「设置」把识字范围扩大到 48 字或 60 字，解锁更多新字哦。
+      小提示：也可以去「设置」把识字范围扩大到更高分册或全部 150 字，解锁更多新字哦。
     </p>
 
     <div class="actions">

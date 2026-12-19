@@ -2,6 +2,7 @@
 import { computed, onMounted, onUnmounted, reactive, ref, watch } from 'vue'
 import hanziArt from '../components/hanziArt.vue'
 import hanziText from '../components/hanziText.vue'
+import praiseStamp from '../components/praiseStamp.vue'
 import progressLabel from '../components/progressLabel.vue'
 import { getHanziById, type HanziEntry } from '../data/hanziBank'
 import { findClosestFishIndex, type FishQuestion } from '../logic/fishProblem'
@@ -738,6 +739,7 @@ onUnmounted(() => {
 
       <!-- 主阳光木框鱼塘舞台 -->
       <div class="pond-frame">
+        <praise-stamp v-if="feedback.mood === 'correct'" :seed="index" />
         <span class="wood-peg tl" aria-hidden="true" />
         <span class="wood-peg tr" aria-hidden="true" />
         <span class="wood-peg bl" aria-hidden="true" />

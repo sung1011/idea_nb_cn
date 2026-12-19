@@ -6,6 +6,11 @@ import {
   isLearnableId,
   SUGGEST_MASTERED_STREAK,
 } from '../data/masteryCatalog'
+import {
+  getStorySentenceById,
+  STORY_SENTENCES,
+  type StorySentence,
+} from '../data/storySentences'
 import { getTraceById, TRACE_BANK, type TraceEntry } from '../data/traceBank'
 import { clearAcked } from '../logic/appVersion'
 import { buildFishRound, type FishQuestion } from '../logic/fishProblem'
@@ -26,6 +31,7 @@ import {
   type StickerBag,
   type StickerId,
 } from '../logic/stickerPool'
+import { buildStoryRound, type StoryQuestion } from '../logic/storyProblem'
 import { buildTraceRound, type TraceQuestion } from '../logic/traceProblem'
 import {
   clearAppStorage,
@@ -40,6 +46,7 @@ import {
   type PersistedState,
   type PictoSnapshot,
   type SandSnapshot,
+  type StorySnapshot,
   type TraceSnapshot,
 } from '../storage/appStorage'
 
@@ -97,6 +104,7 @@ export function createAppSession(deps: SessionDeps = {}) {
     sand: loaded.state.sand as SandSnapshot | null,
     fish: loaded.state.fish as FishSnapshot | null,
     market: loaded.state.market as MarketSnapshot | null,
+    story: loaded.state.story as StorySnapshot | null,
     settingsOpen: false,
     masteredViewOpen: false,
     masteredReturnTo: 'settings' as 'settings' | 'game',
@@ -242,6 +250,21 @@ export function createAppSession(deps: SessionDeps = {}) {
             reviewAllRound: state.market.reviewAllRound,
           }
         : null,
+      story: state.story
+        ? {
+            phase: state.story.phase,
+            questions: state.story.questions.map((q) => ({
+              sentenceId: q.sentenceId,
+              blankIndex: q.blankIndex,
+              targetId: q.targetId,
+              optionIds: q.optionIds.slice(),
+            })),
+            index: state.story.index,
+            hintShown: state.story.hintShown,
+            stickerId: state.story.stickerId,
+            reviewAllRound: state.story.reviewAllRound,
+          }
+        : null,
     }
     state.storageMessage = saveState(storage, snapshot)
   }
@@ -329,6 +352,22 @@ export function createAppSession(deps: SessionDeps = {}) {
     }
   }
 
+  function createStorySnapshot(ignoreMastered = false): StorySnapshot {
+    return {
+      phase: 'play',
+      questions: buildStoryRound({
+        reviewIds: state.reviewIds,
+        masteredIds: ignoreMastered ? [] : state.masteredIds,
+        focusIds: ignoreMastered ? [] : state.focusIds,
+        count: ROUND_SIZE,
+        rng,
+      }),
+      index: 0,
+      hintShown: false,
+      reviewAllRound: ignoreMastered ? true : undefined,
+    }
+  }
+
   function ensurePlaySnapshot(play: PlayKind) {
     if (play === 'trace' && !state.trace) {
       state.trace = createTraceSnapshot()
@@ -344,6 +383,9 @@ export function createAppSession(deps: SessionDeps = {}) {
       persist()
     } else if (play === 'market' && !state.market) {
       state.market = createMarketSnapshot()
+      persist()
+    } else if (play === 'story' && !state.story) {
+      state.story = createStorySnapshot()
       persist()
     }
   }
@@ -424,6 +466,20 @@ export function createAppSession(deps: SessionDeps = {}) {
         state.market = createMarketSnapshot()
       }
     }
+
+    const storyEligible = STORY_SENTENCES.filter((s) =>
+      s.tokens.some((t) => t.hanziId && !masteredSet.has(t.hanziId)),
+    ).length
+    if (state.story && state.story.phase === 'play' && !state.story.reviewAllRound) {
+      const hasMastered = state.story.questions
+        .slice(state.story.index)
+        .some((q) => masteredSet.has(q.targetId))
+      const canExpand =
+        state.story.questions.length < Math.min(ROUND_SIZE, storyEligible)
+      if (hasMastered || canExpand) {
+        state.story = createStorySnapshot()
+      }
+    }
   }
 
   /**
@@ -445,6 +501,9 @@ export function createAppSession(deps: SessionDeps = {}) {
     }
     if (state.market && state.market.phase === 'play' && !state.market.reviewAllRound) {
       state.market = createMarketSnapshot()
+    }
+    if (state.story && state.story.phase === 'play' && !state.story.reviewAllRound) {
+      state.story = createStorySnapshot()
     }
     state.wrongAttemptsOnCurrent = 0
   }
@@ -487,12 +546,23 @@ export function createAppSession(deps: SessionDeps = {}) {
     marketQuestion.value ? (getMarketPhraseById(marketQuestion.value.phraseId) ?? null) : null,
   )
 
+  const storyQuestion = computed<StoryQuestion | null>(() =>
+    state.story?.phase === 'play' ? (state.story.questions[state.story.index] ?? null) : null,
+  )
+  const storySentence = computed<StorySentence | null>(() =>
+    storyQuestion.value ? (getStorySentenceById(storyQuestion.value.sentenceId) ?? null) : null,
+  )
+  const storyTarget = computed<HanziEntry | null>(() =>
+    storyQuestion.value ? (getHanziById(storyQuestion.value.targetId) ?? null) : null,
+  )
+
   function activeSnapshot() {
     if (state.activePlay === 'trace') return state.trace
     if (state.activePlay === 'picto') return state.picto
     if (state.activePlay === 'sand') return state.sand
     if (state.activePlay === 'fish') return state.fish
-    return state.market
+    if (state.activePlay === 'market') return state.market
+    return state.story
   }
 
   const currentPhase = computed<'play' | 'complete'>(() => activeSnapshot()?.phase ?? 'play')
@@ -540,6 +610,11 @@ export function createAppSession(deps: SessionDeps = {}) {
     } else if (state.activePlay === 'market' && marketPhrase.value) {
       spoke = speech.speak(marketPhrase.value.spokenTask, {
         audioKey: `market_${marketPhrase.value.id}`,
+        force,
+      })
+    } else if (state.activePlay === 'story' && storySentence.value) {
+      spoke = speech.speak(storySentence.value.spokenFull, {
+        audioKey: `story_${storySentence.value.id}`,
         force,
       })
     }
@@ -698,7 +773,7 @@ export function createAppSession(deps: SessionDeps = {}) {
 
     if (nextCount < entry.strokes.length) {
       snap.completedStrokes = nextCount
-      sound.play(nextCount % 2 === 1 ? 'hop' : 'pop')
+      sound.play('hop', strokeIndex)
       state.feedback = {
         mood: 'idle',
         pickedId: null,
@@ -1077,6 +1152,121 @@ export function createAppSession(deps: SessionDeps = {}) {
     }, 1050)
   }
 
+  // ===== Play 6: 📖 小画书（以熟带生读短句） =====
+  function toggleStoryHint() {
+    unlockAudio()
+    const snap = state.story
+    const target = storyTarget.value
+    if (!snap || snap.phase !== 'play' || state.busy) return
+    sound.play('pop')
+    snap.hintShown = !snap.hintShown
+    persist()
+    if (snap.hintShown && target) {
+      state.promptHeard = true
+      speech.speak(target.spokenCue, { audioKey: `cue_${target.id}`, force: true })
+    }
+  }
+
+  function speakStoryToken(tokenIndex: number) {
+    unlockAudio()
+    const sentence = storySentence.value
+    if (!sentence) return
+    const token = sentence.tokens[tokenIndex]
+    if (!token) return
+    sound.play('tap', tokenIndex)
+    const entry = token.hanziId ? getHanziById(token.hanziId) : undefined
+    if (entry) {
+      speech.speak(entry.spokenCue, { audioKey: `cue_${entry.id}`, force: true })
+    } else {
+      speech.speak(token.char, { force: true, rate: 0.9 })
+    }
+  }
+
+  function pickStoryOption(hanziId: string) {
+    unlockAudio()
+    const snap = state.story
+    const sentence = storySentence.value
+    const target = storyTarget.value
+    if (!snap || snap.phase !== 'play' || !sentence || !target || state.busy) return
+    const picked = getHanziById(hanziId)
+    if (!picked) return
+
+    clearPendingTimer()
+    state.promptHeard = true
+
+    if (hanziId === target.id) {
+      state.busy = true
+      state.wrongAttemptsOnCurrent = 0
+      state.reviewIds = clearMasteredHanzi(state.reviewIds, target.id)
+      bumpStreak(target.id)
+      state.feedback = {
+        mood: 'correct',
+        pickedId: hanziId,
+        note: `${sentence.spokenFull}！`,
+        wrongSlots: [],
+      }
+      speech.speak(sentence.spokenFull, {
+        audioKey: `story_${sentence.id}`,
+        rate: 0.94,
+      })
+      sound.play('correct')
+      persist()
+
+      pendingTimer = schedule(() => {
+        pendingTimer = 0
+        if (!state.story || state.story.phase !== 'play') {
+          clearFeedback()
+          return
+        }
+        if (state.story.index + 1 >= state.story.questions.length) {
+          state.story.phase = 'complete'
+          state.story.stickerId = awardSticker()
+          clearFeedback()
+          persist()
+          return
+        }
+        state.story.index += 1
+        state.story.hintShown = false
+        state.promptHeard = false
+        state.wrongAttemptsOnCurrent = 0
+        clearFeedback()
+        persist()
+        if (state.activePlay === 'story') speakCurrentPrompt(false)
+      }, 1700)
+      return
+    }
+
+    state.busy = true
+    state.wrongAttemptsOnCurrent += 1
+    state.reviewIds = recordWrongHanzi(state.reviewIds, target.id)
+    resetStreak(target.id)
+
+    const autoRevealed = state.wrongAttemptsOnCurrent >= 2 && !snap.hintShown
+    if (autoRevealed) {
+      snap.hintShown = true
+    }
+
+    state.feedback = {
+      mood: 'wrong',
+      pickedId: hanziId,
+      note: autoRevealed
+        ? `这是「${picked.char}」(${picked.word})，看看上面的字图提示吧`
+        : `这是「${picked.char}」(${picked.word})，再听整句试试`,
+      wrongSlots: [],
+    }
+    speech.speak(`这是${picked.char}，${picked.word}`, {
+      audioKey: `wrong_${picked.id}`,
+      rate: 0.92,
+    })
+    sound.play('wrong')
+    persist()
+
+    pendingTimer = schedule(() => {
+      pendingTimer = 0
+      clearFeedback()
+    }, 1050)
+  }
+
   // ===== Mastered characters management =====
   function openMasteredView(returnTo: 'settings' | 'game' = 'settings') {
     unlockAudio()
@@ -1185,7 +1375,8 @@ export function createAppSession(deps: SessionDeps = {}) {
     else if (state.activePlay === 'picto') state.picto = createPictoSnapshot(true)
     else if (state.activePlay === 'sand') state.sand = createSandSnapshot(true)
     else if (state.activePlay === 'fish') state.fish = createFishSnapshot(true)
-    else state.market = createMarketSnapshot(true)
+    else if (state.activePlay === 'market') state.market = createMarketSnapshot(true)
+    else state.story = createStorySnapshot(true)
     persist()
     speakCurrentPrompt(false)
   }
@@ -1220,7 +1411,8 @@ export function createAppSession(deps: SessionDeps = {}) {
     else if (state.activePlay === 'picto') state.picto = createPictoSnapshot()
     else if (state.activePlay === 'sand') state.sand = createSandSnapshot()
     else if (state.activePlay === 'fish') state.fish = createFishSnapshot()
-    else state.market = createMarketSnapshot()
+    else if (state.activePlay === 'market') state.market = createMarketSnapshot()
+    else state.story = createStorySnapshot()
     persist()
     if (!currentPlayAllMastered.value) {
       speakCurrentPrompt(false)
@@ -1329,6 +1521,7 @@ export function createAppSession(deps: SessionDeps = {}) {
     state.sand = null
     state.fish = null
     state.market = null
+    state.story = null
     state.resetConfirming = false
     state.masteredViewOpen = false
     state.settingsOpen = false
@@ -1370,6 +1563,7 @@ export function createAppSession(deps: SessionDeps = {}) {
       else if (state.activePlay === 'sand') toggleSandHint()
       else if (state.activePlay === 'fish') toggleFishHint()
       else if (state.activePlay === 'market') toggleMarketHint()
+      else if (state.activePlay === 'story') toggleStoryHint()
       return
     }
 
@@ -1387,6 +1581,11 @@ export function createAppSession(deps: SessionDeps = {}) {
     if (state.activePlay === 'fish') {
       const opt = fishQuestion.value?.optionIds[idx]
       if (Number.isInteger(idx) && idx >= 0 && idx < 4 && opt) pickFish(opt)
+      return
+    }
+    if (state.activePlay === 'story') {
+      const opt = storyQuestion.value?.optionIds[idx]
+      if (Number.isInteger(idx) && idx >= 0 && idx < 4 && opt) pickStoryOption(opt)
       return
     }
     if (state.activePlay === 'market') {
@@ -1422,6 +1621,9 @@ export function createAppSession(deps: SessionDeps = {}) {
     fishTarget,
     marketQuestion,
     marketPhrase,
+    storyQuestion,
+    storySentence,
+    storyTarget,
     currentPhase,
     currentStickerId,
     currentPlayAllMastered,
@@ -1445,6 +1647,9 @@ export function createAppSession(deps: SessionDeps = {}) {
     tapShelfTile,
     removeBasketSlot,
     submitMarketBasket,
+    toggleStoryHint,
+    speakStoryToken,
+    pickStoryOption,
     openMasteredView,
     closeMasteredView,
     toggleMastered,

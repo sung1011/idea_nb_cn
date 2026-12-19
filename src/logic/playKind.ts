@@ -1,4 +1,4 @@
-export type PlayKind = 'trace' | 'picto' | 'sand' | 'fish' | 'market'
+export type PlayKind = 'trace' | 'picto' | 'sand' | 'fish' | 'market' | 'story'
 
 export const PLAY_OPTIONS: readonly {
   id: PlayKind
@@ -11,6 +11,7 @@ export const PLAY_OPTIONS: readonly {
   { id: 'sand', label: '🧽 挖沙宝', icon: '🧽', shortName: '挖沙宝' },
   { id: 'fish', label: '🎣 钓字鱼', icon: '🎣', shortName: '钓字鱼' },
   { id: 'market', label: '🧺 逛超市', icon: '🧺', shortName: '逛超市' },
+  { id: 'story', label: '📖 小画书', icon: '📖', shortName: '小画书' },
 ]
 
 export const ROUND_SIZE = 10

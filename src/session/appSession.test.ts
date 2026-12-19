@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 import { getMarketPhraseById } from '../data/marketPhrases'
+import { TRACE_BANK } from '../data/traceBank'
 import { STORAGE_KEY } from '../storage/appStorage'
 import { createAppSession } from './appSession'
 
@@ -210,26 +211,9 @@ describe('appSession lifecycle and persistence across all 5 plays', () => {
     expect(session.suggestedMasteredIds.value).toContain(targetId)
     timer.flushAll()
 
-    // 把 16 个萤火虫字全部标为已学会 -> 切回萤火虫进入全部学会状态，可一键全字巩固玩一局
+    // 把全部 40 个萤火虫字标为已学会 -> 切回萤火虫进入全部学会状态，可一键全字巩固玩一局
     session.switchPlay('trace')
-    const allTraceIds = [
-      'yi',
-      'er',
-      'san',
-      'shi_ten',
-      'ren',
-      'da',
-      'mu_wood',
-      'kou',
-      'ri',
-      'yue',
-      'shan',
-      'shui',
-      'huo',
-      'tu_earth',
-      'shang',
-      'xia',
-    ]
+    const allTraceIds = TRACE_BANK.map((entry) => entry.id)
     session.markMasteredBatch(allTraceIds)
     expect(session.currentPlayAllMastered.value).toBe(true)
     expect(session.state.trace!.questions).toHaveLength(0)
@@ -294,5 +278,57 @@ describe('appSession lifecycle and persistence across all 5 plays', () => {
     expect(reloaded.state.focusIds).toEqual(['hong'])
     reloaded.toggleMastered('hong')
     expect(reloaded.state.focusIds).toEqual([])
+  })
+
+  it('plays story mode with token tapping, 2nd-miss auto-hint, full-sentence speech, and persistence', () => {
+    const storage = createMemoryStorage()
+    const timer = makeManualTimer()
+    const speech = { speak: vi.fn(() => true), cancel: vi.fn() }
+    const sound = { play: vi.fn() }
+
+    const session = createAppSession({
+      storage,
+      sound,
+      speech,
+      schedule: timer.schedule,
+      cancelTimer: timer.cancel,
+      rng: () => 0.35,
+    })
+
+    session.switchPlay('story')
+    expect(session.state.story).not.toBeNull()
+    expect(session.state.story!.questions).toHaveLength(10)
+
+    const q = session.storyQuestion.value!
+    const sentence = session.storySentence.value!
+
+    // 点读句中字播放带音阶步进的 tap
+    sound.play.mockClear()
+    session.speakStoryToken(0)
+    expect(sound.play).toHaveBeenCalledWith('tap', 0)
+
+    // 连错 2 次自动展开字图提示
+    const wrongId = q.optionIds.find((id) => id !== q.targetId)!
+    session.pickStoryOption(wrongId)
+    expect(session.state.story!.hintShown).toBe(false)
+    timer.flushAll()
+    session.pickStoryOption(wrongId)
+    expect(session.state.story!.hintShown).toBe(true)
+    timer.flushAll()
+
+    // 选对空缺字：朗读整句并携带 story_<id> 音频键
+    speech.speak.mockClear()
+    session.pickStoryOption(q.targetId)
+    expect(speech.speak).toHaveBeenCalledWith(sentence.spokenFull, {
+      audioKey: `story_${sentence.id}`,
+      rate: 0.94,
+    })
+    timer.flushAll()
+    expect(session.state.story!.index).toBe(1)
+
+    // 持久化重进后仍停留在小画书第 2 题
+    const reloaded = createAppSession({ storage, sound, speech, rng: () => 0.35 })
+    expect(reloaded.state.activePlay).toBe('story')
+    expect(reloaded.state.story?.index).toBe(1)
   })
 })

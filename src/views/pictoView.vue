@@ -2,6 +2,7 @@
 import { computed } from 'vue'
 import hanziArt from '../components/hanziArt.vue'
 import hanziText from '../components/hanziText.vue'
+import praiseStamp from '../components/praiseStamp.vue'
 import progressLabel from '../components/progressLabel.vue'
 import { getHanziById, type HanziEntry } from '../data/hanziBank'
 import type { PictoQuestion } from '../logic/pictoProblem'
@@ -53,6 +54,7 @@ const options = computed<HanziEntry[]>(() =>
                 :show-morph="morphShown || feedback.mood === 'correct'"
               />
             </div>
+            <praise-stamp v-if="feedback.mood === 'correct'" :seed="index" />
             <span v-if="feedback.mood === 'correct'" class="win-check" aria-hidden="true">✓</span>
           </button>
 

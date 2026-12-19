@@ -743,6 +743,137 @@ const entry = computed(() => getHanziById(props.hanziId))
         </g>
       </g>
 
+      <!-- 四: 4 片翡翠四叶草 -->
+      <g v-else-if="hanziId === 'si_num'">
+        <g stroke="#223433" stroke-width="2.6" stroke-linejoin="round">
+          <ellipse cx="44" cy="44" rx="17" ry="15" transform="rotate(-35 44 44)" fill="#78c493" />
+          <ellipse cx="76" cy="44" rx="17" ry="15" transform="rotate(35 76 44)" fill="#5db380" />
+          <ellipse cx="44" cy="74" rx="17" ry="15" transform="rotate(35 44 74)" fill="#5db380" />
+          <ellipse cx="76" cy="74" rx="17" ry="15" transform="rotate(-35 76 74)" fill="#78c493" />
+        </g>
+        <circle cx="60" cy="59" r="7" fill="#f8d264" stroke="#223433" stroke-width="2.2" />
+        <path d="M60 72 Q62 94 74 104" fill="none" stroke="#3f8b5d" stroke-width="4" stroke-linecap="round" />
+      </g>
+
+      <!-- 五: 5 瓣桃花 -->
+      <g v-else-if="hanziId === 'wu_num'">
+        <g fill="#f7a8b4" stroke="#223433" stroke-width="2.6">
+          <circle cx="60" cy="30" r="15" />
+          <circle cx="88" cy="50" r="15" />
+          <circle cx="77" cy="83" r="15" />
+          <circle cx="43" cy="83" r="15" />
+          <circle cx="32" cy="50" r="15" />
+        </g>
+        <circle cx="60" cy="59" r="12" fill="#fae084" stroke="#223433" stroke-width="2.4" />
+      </g>
+
+      <!-- 六: 6 颗清透小雨滴（3+3） -->
+      <g v-else-if="hanziId === 'liu_num'">
+        <g
+          v-for="(pt, idx) in [
+            [30, 40], [60, 40], [90, 40],
+            [30, 80], [60, 80], [90, 80],
+          ]"
+          :key="idx"
+          :transform="`translate(${pt[0]} ${pt[1]})`"
+        >
+          <path
+            d="M0,-14 Q11,0 10,8 A10,10 0 1 1 -10,8 Q-11,0 0,-14 Z"
+            :fill="idx < 3 ? '#7ac7e3' : '#58b0d6'"
+            stroke="#223433"
+            stroke-width="2.2"
+            stroke-linejoin="round"
+          />
+          <circle cx="-3" cy="5" r="2.2" fill="#fffdf8" opacity="0.85" />
+        </g>
+      </g>
+
+      <!-- 七: 7 颗彩虹小星（弧形排列） -->
+      <g v-else-if="hanziId === 'qi_num'">
+        <g
+          v-for="(pt, idx) in [
+            [18, 76, '#e56d5c'],
+            [31, 52, '#f29f4b'],
+            [45, 36, '#f6cf56'],
+            [60, 30, '#6bbf7b'],
+            [75, 36, '#4cb8b0'],
+            [89, 52, '#5a9ed6'],
+            [102, 76, '#9c84cf'],
+          ]"
+          :key="idx"
+          :transform="`translate(${pt[0]} ${pt[1]})`"
+        >
+          <polygon
+            points="0,-10 2.9,-3.3 10,-2.6 4.6,2.1 6.2,9 0,5.3 -6.2,9 -4.6,2.1 -10,-2.6 -2.9,-3.3"
+            :fill="pt[2]"
+            stroke="#223433"
+            stroke-width="1.8"
+            stroke-linejoin="round"
+          />
+        </g>
+      </g>
+
+      <!-- 八: 8 颗青玉莲子（4+4） -->
+      <g v-else-if="hanziId === 'ba_num'">
+        <g
+          v-for="(pt, idx) in [
+            [24, 42], [48, 42], [72, 42], [96, 42],
+            [24, 78], [48, 78], [72, 78], [96, 78],
+          ]"
+          :key="idx"
+          :transform="`translate(${pt[0]} ${pt[1]})`"
+        >
+          <circle
+            cx="0"
+            cy="0"
+            r="10.5"
+            :fill="idx % 2 === 0 ? '#6fc2b3' : '#f2b863'"
+            stroke="#223433"
+            stroke-width="2.2"
+          />
+          <circle cx="-3" cy="-3" r="2.6" fill="#fffdf8" opacity="0.7" />
+        </g>
+      </g>
+
+      <!-- 九: 9 朵小灯笼圆点（3×3） -->
+      <g v-else-if="hanziId === 'jiu_num'">
+        <g
+          v-for="(pt, idx) in [
+            [28, 28], [60, 28], [92, 28],
+            [28, 60], [60, 60], [92, 60],
+            [28, 92], [60, 92], [92, 92],
+          ]"
+          :key="idx"
+          :transform="`translate(${pt[0]} ${pt[1]})`"
+        >
+          <circle
+            cx="0"
+            cy="0"
+            r="11"
+            :fill="idx % 3 === 0 ? '#ea7a68' : idx % 3 === 1 ? '#f5c758' : '#65bba8'"
+            stroke="#223433"
+            stroke-width="2.2"
+          />
+          <circle cx="-3" cy="-3" r="2.5" fill="#fffdf8" opacity="0.72" />
+        </g>
+      </g>
+
+      <!-- 扩展字库：水彩宣纸圆章小插图 -->
+      <g v-else-if="entry?.emoji">
+        <circle cx="60" cy="60" r="46" :fill="entry.accent" opacity="0.16" />
+        <circle cx="60" cy="60" r="38" fill="#fffdf8" :stroke="entry.accent" stroke-width="2.6" stroke-dasharray="5 3" opacity="0.92" />
+        <circle cx="24" cy="26" r="3.4" :fill="entry.accent" opacity="0.55" />
+        <circle cx="96" cy="92" r="4" :fill="entry.accent" opacity="0.45" />
+        <circle cx="94" cy="28" r="2.5" fill="#e6b84c" opacity="0.75" />
+        <text
+          x="60"
+          y="64"
+          text-anchor="middle"
+          dominant-baseline="central"
+          font-size="48"
+        >{{ entry.emoji }}</text>
+      </g>
+
       <!-- 兜底图标 -->
       <g v-else>
         <circle cx="60" cy="60" r="34" fill="#e6f2ed" stroke="#496662" stroke-width="3" />

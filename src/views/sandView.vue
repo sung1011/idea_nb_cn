@@ -2,6 +2,7 @@
 import { computed, onUnmounted, reactive, ref, watch, type ComponentPublicInstance } from 'vue'
 import hanziArt from '../components/hanziArt.vue'
 import hanziText from '../components/hanziText.vue'
+import praiseStamp from '../components/praiseStamp.vue'
 import progressLabel from '../components/progressLabel.vue'
 import { getHanziById, type HanziEntry } from '../data/hanziBank'
 import {
@@ -613,6 +614,7 @@ function onTileClick(id: string) {
         <span class="wood-peg tr" aria-hidden="true" />
         <span class="wood-peg bl" aria-hidden="true" />
         <span class="wood-peg br" aria-hidden="true" />
+        <praise-stamp v-if="feedback.mood === 'correct'" :seed="index" />
 
         <div
           class="sand-pit"

@@ -15,6 +15,7 @@ import {
   type StickerBag,
   type StickerId,
 } from '../logic/stickerPool'
+import { isValidStoryQuestion, type StoryQuestion } from '../logic/storyProblem'
 import { isValidTraceQuestion, type TraceQuestion } from '../logic/traceProblem'
 
 export const STORAGE_KEY = 'ideaNbCn.v1'
@@ -67,6 +68,15 @@ export type MarketSnapshot = {
   reviewAllRound?: boolean
 }
 
+export type StorySnapshot = {
+  phase: 'play' | 'complete'
+  questions: StoryQuestion[]
+  index: number
+  hintShown: boolean
+  stickerId?: StickerId
+  reviewAllRound?: boolean
+}
+
 export type PersistedState = {
   version: 1
   showPinyin: boolean
@@ -84,6 +94,7 @@ export type PersistedState = {
   sand: SandSnapshot | null
   fish: FishSnapshot | null
   market: MarketSnapshot | null
+  story: StorySnapshot | null
 }
 
 export function defaultPersistedState(): PersistedState {
@@ -104,6 +115,7 @@ export function defaultPersistedState(): PersistedState {
     sand: null,
     fish: null,
     market: null,
+    story: null,
   }
 }
 
@@ -306,6 +318,7 @@ export function loadState(storage: Pick<Storage, 'getItem'>): {
     const sand = parseSimpleHintSnapshot(parsed.sand, isValidSandQuestion)
     const fish = parseSimpleHintSnapshot(parsed.fish, isValidFishQuestion)
     const market = parseMarketSnapshot(parsed.market)
+    const story = parseSimpleHintSnapshot(parsed.story, isValidStoryQuestion)
     const masteredIds = parseMasteredIds(parsed.masteredIds)
     const masteredSet = new Set(masteredIds)
     const focusIds = parseFocusIds(parsed.focusIds, masteredSet)
@@ -320,6 +333,7 @@ export function loadState(storage: Pick<Storage, 'getItem'>): {
         sand?.stickerId,
         fish?.stickerId,
         market?.stickerId,
+        story?.stickerId,
       ],
     })
 
@@ -341,6 +355,7 @@ export function loadState(storage: Pick<Storage, 'getItem'>): {
         sand,
         fish,
         market,
+        story,
       },
       message: '',
     }
