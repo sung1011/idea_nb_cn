@@ -479,44 +479,8 @@ onUnmounted(() => {
               </div>
             </div>
 
-            <div v-if="entry.artHanziId" class="target-art">
-              <hanzi-art :hanzi-id="entry.artHanziId" />
-            </div>
-            <div v-else class="target-firefly-emblem" aria-hidden="true">
-              <svg viewBox="0 0 64 64" class="emblem-svg">
-                <circle cx="32" cy="32" r="24" fill="#fff4c4" opacity="0.85" />
-                <ellipse
-                  cx="23"
-                  cy="24"
-                  rx="10"
-                  ry="6"
-                  transform="rotate(-26 23 24)"
-                  fill="#fffdf8"
-                  stroke="#3b2a1a"
-                  stroke-width="2.4"
-                />
-                <ellipse
-                  cx="41"
-                  cy="24"
-                  rx="10"
-                  ry="6"
-                  transform="rotate(26 41 24)"
-                  fill="#fffdf8"
-                  stroke="#3b2a1a"
-                  stroke-width="2.4"
-                />
-                <circle cx="32" cy="24" r="6" fill="#3b2a1a" />
-                <ellipse
-                  cx="32"
-                  cy="38"
-                  rx="8.5"
-                  ry="11"
-                  fill="#ffd166"
-                  stroke="#3b2a1a"
-                  stroke-width="2.5"
-                />
-                <circle cx="32" cy="40" r="4.5" fill="#fff9d2" />
-              </svg>
+            <div class="target-art">
+              <hanzi-art :hanzi-id="entry.artHanziId ?? entry.id" />
             </div>
           </div>
 
@@ -943,10 +907,9 @@ onUnmounted(() => {
               data-trace-celebration
               aria-hidden="true"
             >
-              <div v-if="entry.artHanziId" class="badge-art">
-                <hanzi-art :hanzi-id="entry.artHanziId" />
+              <div class="badge-art">
+                <hanzi-art :hanzi-id="entry.artHanziId ?? entry.id" />
               </div>
-              <span v-else class="badge-star">✨</span>
               <span class="badge-check">✓</span>
             </div>
           </div>

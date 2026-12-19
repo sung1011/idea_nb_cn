@@ -155,6 +155,15 @@ describe('speechEngine', () => {
     expect(clipPlayer.play).toHaveBeenCalledWith('/idea_nb_cn/audio/cue_hua.mp3')
     expect(fake.spoken).toHaveLength(2)
   })
+
+  it('ships every registered static MP3 clip under public/audio/', async () => {
+    const { STATIC_AUDIO_KEYS } = await import('./speechEngine')
+    expect(STATIC_AUDIO_KEYS.size).toBeGreaterThanOrEqual(300)
+    for (const key of STATIC_AUDIO_KEYS) {
+      const mp3Path = resolve(process.cwd(), `public/audio/${key}.mp3`)
+      expect(existsSync(mp3Path), `missing audio file: ${mp3Path}`).toBe(true)
+    }
+  })
 })
 
 describe('stickerPool', () => {

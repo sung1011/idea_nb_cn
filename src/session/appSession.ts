@@ -32,6 +32,7 @@ import {
   clearMasteredHanzi,
   defaultPersistedState,
   loadState,
+  MAX_FOCUS_IDS,
   recordWrongHanzi,
   saveState,
   type FishSnapshot,
@@ -89,6 +90,7 @@ export function createAppSession(deps: SessionDeps = {}) {
     unlockedStickers: loaded.state.unlockedStickers as StickerId[],
     reviewIds: loaded.state.reviewIds as string[],
     masteredIds: loaded.state.masteredIds as string[],
+    focusIds: loaded.state.focusIds as string[],
     correctStreaks: { ...loaded.state.correctStreaks } as Record<string, number>,
     trace: loaded.state.trace as TraceSnapshot | null,
     picto: loaded.state.picto as PictoSnapshot | null,
@@ -105,6 +107,7 @@ export function createAppSession(deps: SessionDeps = {}) {
     speaking: false,
     promptHeard: false,
     voiceLabel: '',
+    wrongAttemptsOnCurrent: 0,
     feedback: {
       mood: 'idle' as FeedbackMood,
       pickedId: null as string | null,
@@ -198,6 +201,7 @@ export function createAppSession(deps: SessionDeps = {}) {
       unlockedStickers: state.unlockedStickers.slice(),
       reviewIds: state.reviewIds.slice(),
       masteredIds: state.masteredIds.slice(),
+      focusIds: state.focusIds.slice(),
       correctStreaks: { ...state.correctStreaks },
       trace: state.trace
         ? {
@@ -248,6 +252,7 @@ export function createAppSession(deps: SessionDeps = {}) {
       phase: 'play',
       questions: buildTraceRound({
         masteredIds: ignoreMastered ? [] : state.masteredIds,
+        focusIds: ignoreMastered ? [] : state.focusIds,
         count: ROUND_SIZE,
         rng,
       }),
@@ -263,6 +268,7 @@ export function createAppSession(deps: SessionDeps = {}) {
       questions: buildPictoRound({
         reviewIds: state.reviewIds,
         masteredIds: ignoreMastered ? [] : state.masteredIds,
+        focusIds: ignoreMastered ? [] : state.focusIds,
         count: ROUND_SIZE,
         rng,
       }),
@@ -279,6 +285,7 @@ export function createAppSession(deps: SessionDeps = {}) {
         scope: state.bankScope,
         reviewIds: state.reviewIds,
         masteredIds: ignoreMastered ? [] : state.masteredIds,
+        focusIds: ignoreMastered ? [] : state.focusIds,
         count: ROUND_SIZE,
         rng,
       }),
@@ -295,6 +302,7 @@ export function createAppSession(deps: SessionDeps = {}) {
         scope: state.bankScope,
         reviewIds: state.reviewIds,
         masteredIds: ignoreMastered ? [] : state.masteredIds,
+        focusIds: ignoreMastered ? [] : state.focusIds,
         count: ROUND_SIZE,
         rng,
       }),
@@ -310,6 +318,7 @@ export function createAppSession(deps: SessionDeps = {}) {
       questions: buildMarketRound({
         reviewIds: state.reviewIds,
         masteredIds: ignoreMastered ? [] : state.masteredIds,
+        focusIds: ignoreMastered ? [] : state.focusIds,
         count: ROUND_SIZE,
         rng,
       }),
@@ -347,6 +356,7 @@ export function createAppSession(deps: SessionDeps = {}) {
   function syncInProgressRoundsWithMastered() {
     const masteredSet = new Set(state.masteredIds)
     state.reviewIds = state.reviewIds.filter((id) => !masteredSet.has(id))
+    state.focusIds = state.focusIds.filter((id) => !masteredSet.has(id))
 
     const traceEligible = TRACE_BANK.filter((e) => !masteredSet.has(e.id)).length
     if (state.trace && state.trace.phase === 'play' && !state.trace.reviewAllRound) {
@@ -372,7 +382,11 @@ export function createAppSession(deps: SessionDeps = {}) {
       }
     }
 
-    const scopeEligible = hanziForScope(state.bankScope).filter((e) => !masteredSet.has(e.id)).length
+    const scopeSet = new Set(hanziForScope(state.bankScope).map((e) => e.id))
+    for (const fid of state.focusIds) {
+      if (getHanziById(fid)) scopeSet.add(fid)
+    }
+    const scopeEligible = Array.from(scopeSet).filter((id) => !masteredSet.has(id)).length
     if (state.sand && state.sand.phase === 'play' && !state.sand.reviewAllRound) {
       const hasMastered = state.sand.questions
         .slice(state.sand.index)
@@ -410,6 +424,29 @@ export function createAppSession(deps: SessionDeps = {}) {
         state.market = createMarketSnapshot()
       }
     }
+  }
+
+  /**
+   * 家长调整「今日重点字」后，立即刷新尚未完成的进行中局（已完成局和贴纸保留），
+   * 返回游戏马上就能练到刚选中的重点字。
+   */
+  function syncInProgressRoundsWithFocus() {
+    if (state.trace && state.trace.phase === 'play' && !state.trace.reviewAllRound) {
+      state.trace = createTraceSnapshot()
+    }
+    if (state.picto && state.picto.phase === 'play' && !state.picto.reviewAllRound) {
+      state.picto = createPictoSnapshot()
+    }
+    if (state.sand && state.sand.phase === 'play' && !state.sand.reviewAllRound) {
+      state.sand = createSandSnapshot()
+    }
+    if (state.fish && state.fish.phase === 'play' && !state.fish.reviewAllRound) {
+      state.fish = createFishSnapshot()
+    }
+    if (state.market && state.market.phase === 'play' && !state.market.reviewAllRound) {
+      state.market = createMarketSnapshot()
+    }
+    state.wrongAttemptsOnCurrent = 0
   }
 
   ensurePlaySnapshot(state.activePlay)
@@ -482,12 +519,12 @@ export function createAppSession(deps: SessionDeps = {}) {
     let spoke = false
     if (state.activePlay === 'trace' && traceEntry.value) {
       spoke = speech.speak(`跟着萤火虫画一画，${traceEntry.value.spokenCue}`, {
-        audioKey: `trace_${traceEntry.value.id}`,
+        audioKey: `cue_${traceEntry.value.id}`,
         force,
       })
     } else if (state.activePlay === 'picto' && pictoTarget.value) {
       spoke = speech.speak(`${pictoTarget.value.spokenCue}`, {
-        audioKey: `picto_${pictoTarget.value.id}`,
+        audioKey: `cue_${pictoTarget.value.id}`,
         force,
       })
     } else if (state.activePlay === 'sand' && sandTarget.value) {
@@ -511,7 +548,7 @@ export function createAppSession(deps: SessionDeps = {}) {
 
   function testAudio() {
     unlockAudio()
-    speech.speak('你好呀，欢迎来到一起认！', { force: true, rate: 0.92 })
+    speech.speak('你好呀，欢迎来到一起认！', { audioKey: 'test_welcome', force: true, rate: 0.92 })
     sound.play('correct')
   }
 
@@ -531,7 +568,10 @@ export function createAppSession(deps: SessionDeps = {}) {
     }
     const meta = STICKER_META[dealt.id]
     if (meta) {
-      speech.speak(`太棒啦！送你${meta.name}贴纸！`, { rate: 0.94 })
+      speech.speak(`太棒啦！送你${meta.name}贴纸！`, {
+        audioKey: `sticker_award_${dealt.id}`,
+        rate: 0.94,
+      })
     }
     sound.play('complete')
     return dealt.id
@@ -557,6 +597,7 @@ export function createAppSession(deps: SessionDeps = {}) {
 
     if (hanziId === target.id) {
       state.busy = true
+      state.wrongAttemptsOnCurrent = 0
       state.reviewIds = clearMasteredHanzi(state.reviewIds, target.id)
       bumpStreak(target.id)
       state.feedback = {
@@ -565,7 +606,10 @@ export function createAppSession(deps: SessionDeps = {}) {
         note: `${target.char} · ${target.word}`,
         wrongSlots: [],
       }
-      speech.speak(`${winPrefix}${target.char}，${target.word}！`, { rate: 0.96 })
+      speech.speak(`${winPrefix}${target.char}，${target.word}！`, {
+        audioKey: `win_${target.id}`,
+        rate: 0.96,
+      })
       sound.play('correct')
       persist()
 
@@ -585,6 +629,7 @@ export function createAppSession(deps: SessionDeps = {}) {
         snap.index += 1
         snap.hintShown = false
         state.promptHeard = false
+        state.wrongAttemptsOnCurrent = 0
         clearFeedback()
         persist()
         if (state.activePlay === play) speakCurrentPrompt(false)
@@ -593,15 +638,28 @@ export function createAppSession(deps: SessionDeps = {}) {
     }
 
     state.busy = true
+    state.wrongAttemptsOnCurrent += 1
     state.reviewIds = recordWrongHanzi(state.reviewIds, target.id)
     resetStreak(target.id)
+
+    // 同一题连续答错 2 次自动柔和展开小图提示，降低零识字盲猜挫败感
+    const autoRevealed = state.wrongAttemptsOnCurrent >= 2 && !snap.hintShown
+    if (autoRevealed) {
+      snap.hintShown = true
+    }
+
     state.feedback = {
       mood: 'wrong',
       pickedId: hanziId,
-      note: `这是「${picked.char}」(${picked.word})${wrongSuffix}`,
+      note: autoRevealed
+        ? `这是「${picked.char}」(${picked.word})，看看上面的小图提示吧`
+        : `这是「${picked.char}」(${picked.word})${wrongSuffix}`,
       wrongSlots: [],
     }
-    speech.speak(`这是${picked.char}，${picked.word}`, { rate: 0.92 })
+    speech.speak(`这是${picked.char}，${picked.word}`, {
+      audioKey: `wrong_${picked.id}`,
+      rate: 0.92,
+    })
     sound.play('wrong')
     persist()
 
@@ -622,7 +680,7 @@ export function createAppSession(deps: SessionDeps = {}) {
     persist()
     if (snap.hintShown && target) {
       state.promptHeard = true
-      speech.speak(target.spokenCue, { force: true })
+      speech.speak(target.spokenCue, { audioKey: `cue_${target.id}`, force: true })
     }
   }
 
@@ -652,6 +710,7 @@ export function createAppSession(deps: SessionDeps = {}) {
     }
 
     snap.completedStrokes = entry.strokes.length
+    state.wrongAttemptsOnCurrent = 0
     bumpStreak(entry.id)
     state.busy = true
     state.feedback = {
@@ -660,7 +719,10 @@ export function createAppSession(deps: SessionDeps = {}) {
       note: `写好啦！${entry.char} · ${entry.word}`,
       wrongSlots: [],
     }
-    speech.speak(`写好啦！${entry.char}，${entry.word}！`, { rate: 0.96 })
+    speech.speak(`写好啦！${entry.char}，${entry.word}！`, {
+      audioKey: `win_${entry.id}`,
+      rate: 0.96,
+    })
     sound.play('correct')
     persist()
 
@@ -680,6 +742,7 @@ export function createAppSession(deps: SessionDeps = {}) {
       state.trace.index += 1
       state.trace.completedStrokes = 0
       state.promptHeard = false
+      state.wrongAttemptsOnCurrent = 0
       clearFeedback()
       persist()
       if (state.activePlay === 'trace') speakCurrentPrompt(false)
@@ -714,7 +777,11 @@ export function createAppSession(deps: SessionDeps = {}) {
     persist()
     if (snap.morphShown) {
       state.promptHeard = true
-      speech.speak(target.pictoHint ?? target.spokenCue, { force: true, rate: 0.92 })
+      speech.speak(target.pictoHint ?? target.spokenCue, {
+        audioKey: target.pictoHint ? `picto_${target.id}` : `cue_${target.id}`,
+        force: true,
+        rate: 0.92,
+      })
     }
   }
 
@@ -732,6 +799,7 @@ export function createAppSession(deps: SessionDeps = {}) {
 
     if (hanziId === target.id) {
       state.busy = true
+      state.wrongAttemptsOnCurrent = 0
       state.reviewIds = clearMasteredHanzi(state.reviewIds, target.id)
       bumpStreak(target.id)
       state.feedback = {
@@ -740,7 +808,10 @@ export function createAppSession(deps: SessionDeps = {}) {
         note: `${target.char} · ${target.word}`,
         wrongSlots: [],
       }
-      speech.speak(`对啦！${target.char}，${target.word}！`, { rate: 0.96 })
+      speech.speak(`对啦！${target.char}，${target.word}！`, {
+        audioKey: `win_${target.id}`,
+        rate: 0.96,
+      })
       sound.play('correct')
       persist()
 
@@ -760,6 +831,7 @@ export function createAppSession(deps: SessionDeps = {}) {
         state.picto.index += 1
         state.picto.morphShown = false
         state.promptHeard = false
+        state.wrongAttemptsOnCurrent = 0
         clearFeedback()
         persist()
         if (state.activePlay === 'picto') speakCurrentPrompt(false)
@@ -768,15 +840,27 @@ export function createAppSession(deps: SessionDeps = {}) {
     }
 
     state.busy = true
+    state.wrongAttemptsOnCurrent += 1
     state.reviewIds = recordWrongHanzi(state.reviewIds, target.id)
     resetStreak(target.id)
+
+    const autoMorphed = state.wrongAttemptsOnCurrent >= 2 && !snap.morphShown
+    if (autoMorphed) {
+      snap.morphShown = true
+    }
+
     state.feedback = {
       mood: 'wrong',
       pickedId: hanziId,
-      note: `这是「${picked.char}」(${picked.word})`,
+      note: autoMorphed
+        ? `这是「${picked.char}」(${picked.word})，魔术窗帮你变出字形啦`
+        : `这是「${picked.char}」(${picked.word})`,
       wrongSlots: [],
     }
-    speech.speak(`这是${picked.char}，${picked.word}`, { rate: 0.92 })
+    speech.speak(`这是${picked.char}，${picked.word}`, {
+      audioKey: `wrong_${picked.id}`,
+      rate: 0.92,
+    })
     sound.play('wrong')
     persist()
 
@@ -838,7 +922,10 @@ export function createAppSession(deps: SessionDeps = {}) {
     persist()
     if (snap.hintShown && marketPhrase.value) {
       state.promptHeard = true
-      speech.speak(marketPhrase.value.spokenTask, { force: true })
+      speech.speak(marketPhrase.value.spokenTask, {
+        audioKey: `market_${marketPhrase.value.id}`,
+        force: true,
+      })
     }
   }
 
@@ -891,6 +978,7 @@ export function createAppSession(deps: SessionDeps = {}) {
 
     if (result.ok) {
       state.busy = true
+      state.wrongAttemptsOnCurrent = 0
       state.reviewIds = clearMasteredHanzi(
         clearMasteredHanzi(state.reviewIds, phrase.hanziIds[0]),
         phrase.hanziIds[1],
@@ -900,10 +988,13 @@ export function createAppSession(deps: SessionDeps = {}) {
       state.feedback = {
         mood: 'correct',
         pickedId: phrase.id,
-        note: `${phrase.phrase}！`,
+        note: phrase.spokenWin,
         wrongSlots: [],
       }
-      speech.speak(`对啦！${phrase.phrase}！`, { rate: 0.96 })
+      speech.speak(phrase.spokenWin, {
+        audioKey: `market_win_${phrase.id}`,
+        rate: 0.96,
+      })
       sound.play('correct')
       persist()
 
@@ -924,14 +1015,16 @@ export function createAppSession(deps: SessionDeps = {}) {
         state.market.basket = [null, null]
         state.market.hintShown = false
         state.promptHeard = false
+        state.wrongAttemptsOnCurrent = 0
         clearFeedback()
         persist()
         if (state.activePlay === 'market') speakCurrentPrompt(false)
-      }, 1450)
+      }, 1650)
       return
     }
 
     state.busy = true
+    state.wrongAttemptsOnCurrent += 1
     const firstTarget = getHanziById(phrase.hanziIds[0])
     const secondTarget = getHanziById(phrase.hanziIds[1])
     for (const slotIdx of result.wrongSlots) {
@@ -942,16 +1035,25 @@ export function createAppSession(deps: SessionDeps = {}) {
       }
     }
 
+    const autoRevealed = state.wrongAttemptsOnCurrent >= 2 && !snap.hintShown
+    if (autoRevealed) {
+      snap.hintShown = true
+    }
+
     let note = '再检查一下篮子里的字牌哦'
     let spoken = `再找找${phrase.phrase}`
+    let wrongAudioKey: string | undefined
     if (result.swapped && firstTarget && secondTarget) {
       note = `顺序反啦：先「${firstTarget.char}」再「${secondTarget.char}」`
       spoken = `顺序反啦，先放${firstTarget.char}，再放${secondTarget.char}`
     } else if (result.firstWrongId) {
       const wrongEntry = getHanziById(result.firstWrongId)
       if (wrongEntry) {
-        note = `这是「${wrongEntry.char}」(${wrongEntry.word})，退回货架再挑`
+        note = autoRevealed
+          ? `这是「${wrongEntry.char}」(${wrongEntry.word})，货架已亮出小图提示`
+          : `这是「${wrongEntry.char}」(${wrongEntry.word})，退回货架再挑`
         spoken = `这是${wrongEntry.char}，${wrongEntry.word}`
+        wrongAudioKey = `wrong_${wrongEntry.id}`
       }
     }
 
@@ -961,7 +1063,7 @@ export function createAppSession(deps: SessionDeps = {}) {
       note,
       wrongSlots: result.wrongSlots,
     }
-    speech.speak(spoken, { rate: 0.92 })
+    speech.speak(spoken, { audioKey: wrongAudioKey, rate: 0.92 })
     sound.play('wrong')
     persist()
 
@@ -1040,12 +1142,45 @@ export function createAppSession(deps: SessionDeps = {}) {
     persist()
   }
 
+  function toggleFocus(id: string) {
+    unlockAudio()
+    if (!isLearnableId(id)) return
+    if (state.masteredIds.includes(id)) {
+      // 如果家长对已毕业的字点了“设为重点”，顺手放回在学并加入今日重点
+      state.masteredIds = state.masteredIds.filter((item) => item !== id)
+    }
+    const exists = state.focusIds.includes(id)
+    if (exists) {
+      state.focusIds = state.focusIds.filter((item) => item !== id)
+      sound.play('tap')
+    } else {
+      if (state.focusIds.length >= MAX_FOCUS_IDS) {
+        sound.play('wrong')
+        return
+      }
+      state.focusIds = [...state.focusIds, id]
+      sound.play('pop')
+    }
+    syncInProgressRoundsWithFocus()
+    persist()
+  }
+
+  function clearAllFocus() {
+    unlockAudio()
+    if (state.focusIds.length === 0) return
+    state.focusIds = []
+    sound.play('tap')
+    syncInProgressRoundsWithFocus()
+    persist()
+  }
+
   function startReviewAllRound() {
     unlockAudio()
     clearPendingTimer()
     clearFeedback()
     sound.play('pop')
     state.promptHeard = false
+    state.wrongAttemptsOnCurrent = 0
     if (state.activePlay === 'trace') state.trace = createTraceSnapshot(true)
     else if (state.activePlay === 'picto') state.picto = createPictoSnapshot(true)
     else if (state.activePlay === 'sand') state.sand = createSandSnapshot(true)
@@ -1064,6 +1199,7 @@ export function createAppSession(deps: SessionDeps = {}) {
     sound.play('tap')
     state.activePlay = next
     state.promptHeard = false
+    state.wrongAttemptsOnCurrent = 0
     ensurePlaySnapshot(next)
     persist()
     if (currentPhase.value === 'play' && !currentPlayAllMastered.value) {
@@ -1079,6 +1215,7 @@ export function createAppSession(deps: SessionDeps = {}) {
     clearFeedback()
     sound.play('tap')
     state.promptHeard = false
+    state.wrongAttemptsOnCurrent = 0
     if (state.activePlay === 'trace') state.trace = createTraceSnapshot()
     else if (state.activePlay === 'picto') state.picto = createPictoSnapshot()
     else if (state.activePlay === 'sand') state.sand = createSandSnapshot()
@@ -1184,7 +1321,9 @@ export function createAppSession(deps: SessionDeps = {}) {
     state.unlockedStickers = []
     state.reviewIds = []
     state.masteredIds = []
+    state.focusIds = []
     state.correctStreaks = {}
+    state.wrongAttemptsOnCurrent = 0
     state.trace = createTraceSnapshot()
     state.picto = null
     state.sand = null
@@ -1311,6 +1450,8 @@ export function createAppSession(deps: SessionDeps = {}) {
     toggleMastered,
     markMasteredBatch,
     clearAllMastered,
+    toggleFocus,
+    clearAllFocus,
     startReviewAllRound,
     switchPlay,
     playAgain,

@@ -14,35 +14,57 @@ export function buildSandRound(options: {
   scope: BankScope
   reviewIds?: readonly string[]
   masteredIds?: readonly string[]
+  focusIds?: readonly string[]
   count?: number
   rng?: () => number
 }): SandQuestion[] {
   const rng = options.rng ?? Math.random
   const count = options.count ?? ROUND_SIZE
-  const fullPool = hanziForScope(options.scope)
+  const scopePool = hanziForScope(options.scope)
   const masteredSet = new Set(options.masteredIds ?? [])
+  const focusSet = new Set(options.focusIds ?? [])
+
+  // 今日重点字跨难度池优先入选，让家长勾选任意字都能立刻练到
+  const extraFocusEntries: HanziEntry[] = []
+  const scopeIdSet = new Set(scopePool.map((item) => item.id))
+  for (const id of focusSet) {
+    if (masteredSet.has(id) || scopeIdSet.has(id)) continue
+    const entry = getHanziById(id)
+    if (entry) extraFocusEntries.push(entry)
+  }
+
+  const fullPool = [...scopePool, ...extraFocusEntries]
   const activePool = fullPool.filter((item) => !masteredSet.has(item.id))
   if (activePool.length === 0) return []
 
+  const targetCount = Math.min(count, activePool.length)
   const activeIdSet = new Set(activePool.map((item) => item.id))
+
+  const focusTargets = shuffleList(
+    activePool.filter((entry) => focusSet.has(entry.id)),
+    rng,
+  ).slice(0, targetCount)
+  const chosenIds = new Set(focusTargets.map((entry) => entry.id))
 
   // 温和混入最多 2 道属于当前范围且未毕业的最近错字
   const reviewTargets: HanziEntry[] = []
   for (const id of options.reviewIds ?? []) {
     if (reviewTargets.length >= 2) break
-    if (!activeIdSet.has(id)) continue
-    if (reviewTargets.some((item) => item.id === id)) continue
+    if (!activeIdSet.has(id) || chosenIds.has(id)) continue
     const entry = getHanziById(id)
-    if (entry) reviewTargets.push(entry)
+    if (entry) {
+      reviewTargets.push(entry)
+      chosenIds.add(entry.id)
+    }
   }
 
   const remainingPool = shuffleList(
-    activePool.filter((entry) => !reviewTargets.some((rev) => rev.id === entry.id)),
+    activePool.filter((entry) => !chosenIds.has(entry.id)),
     rng,
   )
-  const targetCount = Math.min(count, activePool.length)
+  const priority = [...focusTargets, ...reviewTargets].slice(0, targetCount)
   const targets = shuffleList(
-    [...reviewTargets, ...remainingPool.slice(0, Math.max(0, targetCount - reviewTargets.length))],
+    [...priority, ...remainingPool.slice(0, Math.max(0, targetCount - priority.length))],
     rng,
   ).slice(0, targetCount)
 

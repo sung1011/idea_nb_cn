@@ -118,17 +118,29 @@ export function samplePolylinePoint(
 
 export function buildTraceRound(options?: {
   masteredIds?: readonly string[]
+  focusIds?: readonly string[]
   count?: number
   rng?: () => number
 }): TraceQuestion[] {
   const rng = options?.rng ?? Math.random
   const masteredSet = new Set(options?.masteredIds ?? [])
+  const focusSet = new Set(options?.focusIds ?? [])
   const available = TRACE_BANK.filter((entry) => !masteredSet.has(entry.id))
   const rawCount = options?.count ?? ROUND_SIZE
   const count = Math.max(0, Math.min(Math.floor(rawCount), available.length))
   if (count === 0) return []
 
-  const picked = shuffleList(available, rng).slice(0, count)
+  const focusPicked = shuffleList(
+    available.filter((entry) => focusSet.has(entry.id)),
+    rng,
+  ).slice(0, count)
+  const focusPickedIds = new Set(focusPicked.map((entry) => entry.id))
+  const restPicked = shuffleList(
+    available.filter((entry) => !focusPickedIds.has(entry.id)),
+    rng,
+  ).slice(0, Math.max(0, count - focusPicked.length))
+
+  const picked = [...focusPicked, ...restPicked]
   // 温和按笔画数从少到多递进，同笔画数内部保持随机顺序
   picked.sort((a, b) => a.strokes.length - b.strokes.length)
 

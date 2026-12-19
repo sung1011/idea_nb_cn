@@ -671,9 +671,81 @@ const entry = computed(() => getHanziById(props.hanziId))
         <circle cx="60" cy="78" r="6" fill="#3b2a1a" />
       </g>
 
+      <!-- ===== 描字基础计数小图：一、二、三、十 ===== -->
+
+      <!-- 一: 1 朵盛开的小莲花 -->
+      <g v-else-if="hanziId === 'yi'">
+        <ellipse cx="60" cy="92" rx="38" ry="12" fill="#82c4ab" stroke="#223433" stroke-width="2.8" />
+        <path d="M60 88 C42 74 34 52 44 38 C52 48 56 58 60 66 C64 58 68 48 76 38 C86 52 78 74 60 88 Z" fill="#f7b6bd" stroke="#223433" stroke-width="2.6" stroke-linejoin="round" />
+        <path d="M60 84 C32 80 22 64 30 50 C42 54 52 66 60 84 Z" fill="#fad2d6" stroke="#223433" stroke-width="2.4" stroke-linejoin="round" />
+        <path d="M60 84 C88 80 98 64 90 50 C78 54 68 66 60 84 Z" fill="#fad2d6" stroke="#223433" stroke-width="2.4" stroke-linejoin="round" />
+        <path d="M60 22 C72 40 72 68 60 86 C48 68 48 40 60 22 Z" fill="#f398a3" stroke="#223433" stroke-width="2.8" stroke-linejoin="round" />
+        <circle cx="60" cy="54" r="6" fill="#f8d264" stroke="#223433" stroke-width="2" />
+      </g>
+
+      <!-- 二: 2 只春燕小鸟并排 -->
+      <g v-else-if="hanziId === 'er'">
+        <path d="M16 90 Q60 80 104 90" fill="none" stroke="#6ea596" stroke-width="4.5" stroke-linecap="round" />
+        <!-- 左小鸟 -->
+        <g transform="translate(36 58)">
+          <ellipse cx="0" cy="8" rx="17" ry="13" fill="#63c2b3" stroke="#223433" stroke-width="2.8" />
+          <circle cx="9" cy="-4" r="10" fill="#7fd3c5" stroke="#223433" stroke-width="2.6" />
+          <polygon points="18,-6 25,-3 18,0" fill="#f2a93b" stroke="#223433" stroke-width="1.8" stroke-linejoin="round" />
+          <circle cx="11" cy="-6" r="2.2" fill="#223433" />
+          <path d="M-15 8 L-24 2 L-21 12 Z" fill="#3a9d8f" stroke="#223433" stroke-width="2" stroke-linejoin="round" />
+        </g>
+        <!-- 右小鸟 -->
+        <g transform="translate(84 58) scale(-1 1)">
+          <ellipse cx="0" cy="8" rx="17" ry="13" fill="#f49d8d" stroke="#223433" stroke-width="2.8" />
+          <circle cx="9" cy="-4" r="10" fill="#f9beb3" stroke="#223433" stroke-width="2.6" />
+          <polygon points="18,-6 25,-3 18,0" fill="#f2a93b" stroke="#223433" stroke-width="1.8" stroke-linejoin="round" />
+          <circle cx="11" cy="-6" r="2.2" fill="#223433" />
+          <path d="M-15 8 L-24 2 L-21 12 Z" fill="#d96a57" stroke="#223433" stroke-width="2" stroke-linejoin="round" />
+        </g>
+      </g>
+
+      <!-- 三: 3 条游动的小锦鲤 -->
+      <g v-else-if="hanziId === 'san'">
+        <g transform="translate(60 28)">
+          <ellipse cx="-2" cy="0" rx="19" ry="10" fill="#e66d5a" stroke="#223433" stroke-width="2.4" />
+          <polygon points="15,0 26,-9 26,9" fill="#f6a89a" stroke="#223433" stroke-width="2.2" stroke-linejoin="round" />
+          <circle cx="-11" cy="-2" r="2.2" fill="#223433" />
+        </g>
+        <g transform="translate(56 60)">
+          <ellipse cx="2" cy="0" rx="19" ry="10" fill="#f1b444" stroke="#223433" stroke-width="2.4" />
+          <polygon points="-15,0 -26,-9 -26,9" fill="#fae08c" stroke="#223433" stroke-width="2.2" stroke-linejoin="round" />
+          <circle cx="11" cy="-2" r="2.2" fill="#223433" />
+        </g>
+        <g transform="translate(62 92)">
+          <ellipse cx="-2" cy="0" rx="19" ry="10" fill="#46ab9d" stroke="#223433" stroke-width="2.4" />
+          <polygon points="15,0 26,-9 26,9" fill="#92ded3" stroke="#223433" stroke-width="2.2" stroke-linejoin="round" />
+          <circle cx="-11" cy="-2" r="2.2" fill="#223433" />
+        </g>
+      </g>
+
+      <!-- 十: 10 颗排列整齐的金星星（两行 5+5） -->
+      <g v-else-if="hanziId === 'shi_ten'">
+        <g
+          v-for="(pt, idx) in [
+            [20, 42], [40, 42], [60, 42], [80, 42], [100, 42],
+            [20, 78], [40, 78], [60, 78], [80, 78], [100, 78],
+          ]"
+          :key="idx"
+          :transform="`translate(${pt[0]} ${pt[1]})`"
+        >
+          <polygon
+            points="0,-10 2.9,-3.3 10,-2.6 4.6,2.1 6.2,9 0,5.3 -6.2,9 -4.6,2.1 -10,-2.6 -2.9,-3.3"
+            :fill="idx < 5 ? '#f8cf5c' : '#f29f6d'"
+            stroke="#223433"
+            stroke-width="1.8"
+            stroke-linejoin="round"
+          />
+        </g>
+      </g>
+
       <!-- 兜底图标 -->
       <g v-else>
-        <circle cx="60" cy="60" r="34" fill="#f6e4c8" stroke="#3b2a1a" stroke-width="3.4" />
+        <circle cx="60" cy="60" r="34" fill="#e6f2ed" stroke="#496662" stroke-width="3" />
       </g>
     </svg>
 

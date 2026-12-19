@@ -60,12 +60,14 @@ function pickShelfIds(
 export function buildMarketRound(options?: {
   reviewIds?: readonly string[]
   masteredIds?: readonly string[]
+  focusIds?: readonly string[]
   count?: number
   rng?: () => number
 }): MarketQuestion[] {
   const rng = options?.rng ?? Math.random
   const count = options?.count ?? ROUND_SIZE
   const masteredSet = new Set(options?.masteredIds ?? [])
+  const focusSet = new Set((options?.focusIds ?? []).filter((id) => !masteredSet.has(id)))
 
   // 以熟带生：只要双字词里至少有一个字还在学就保留；两字都已学会才跳过
   const eligiblePhrases = MARKET_PHRASES.filter(
@@ -73,24 +75,34 @@ export function buildMarketRound(options?: {
   )
   if (eligiblePhrases.length === 0) return []
 
-  const reviewSet = new Set((options?.reviewIds ?? []).filter((id) => !masteredSet.has(id)))
+  const targetCount = Math.min(count, eligiblePhrases.length)
+  const focusPhrases = shuffleList(
+    eligiblePhrases.filter(
+      (item) => focusSet.has(item.hanziIds[0]) || focusSet.has(item.hanziIds[1]),
+    ),
+    rng,
+  ).slice(0, targetCount)
+  const usedIds = new Set(focusPhrases.map((p) => p.id))
 
+  const reviewSet = new Set((options?.reviewIds ?? []).filter((id) => !masteredSet.has(id)))
   const reviewPhrases = shuffleList(
     eligiblePhrases.filter(
-      (item) => reviewSet.has(item.hanziIds[0]) || reviewSet.has(item.hanziIds[1]),
+      (item) =>
+        !usedIds.has(item.id) &&
+        (reviewSet.has(item.hanziIds[0]) || reviewSet.has(item.hanziIds[1])),
     ),
     rng,
   ).slice(0, 2)
+  for (const p of reviewPhrases) usedIds.add(p.id)
 
-  const usedIds = new Set(reviewPhrases.map((p) => p.id))
   const rest = shuffleList(
     eligiblePhrases.filter((item) => !usedIds.has(item.id)),
     rng,
   )
 
-  const targetCount = Math.min(count, eligiblePhrases.length)
+  const priority = [...focusPhrases, ...reviewPhrases].slice(0, targetCount)
   const picked = shuffleList(
-    [...reviewPhrases, ...rest.slice(0, Math.max(0, targetCount - reviewPhrases.length))],
+    [...priority, ...rest.slice(0, Math.max(0, targetCount - priority.length))],
     rng,
   ).slice(0, targetCount)
 

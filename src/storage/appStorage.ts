@@ -19,6 +19,7 @@ import { isValidTraceQuestion, type TraceQuestion } from '../logic/traceProblem'
 
 export const STORAGE_KEY = 'ideaNbCn.v1'
 export const MAX_REVIEW_IDS = 12
+export const MAX_FOCUS_IDS = 12
 
 export type TraceSnapshot = {
   phase: 'play' | 'complete'
@@ -76,6 +77,7 @@ export type PersistedState = {
   unlockedStickers: StickerId[]
   reviewIds: string[]
   masteredIds: string[]
+  focusIds: string[]
   correctStreaks: Record<string, number>
   trace: TraceSnapshot | null
   picto: PictoSnapshot | null
@@ -95,6 +97,7 @@ export function defaultPersistedState(): PersistedState {
     unlockedStickers: [],
     reviewIds: [],
     masteredIds: [],
+    focusIds: [],
     correctStreaks: {},
     trace: null,
     picto: null,
@@ -256,6 +259,20 @@ function parseMasteredIds(raw: unknown): string[] {
   return out
 }
 
+function parseFocusIds(raw: unknown, masteredSet: ReadonlySet<string>): string[] {
+  if (!Array.isArray(raw)) return []
+  const seen = new Set<string>()
+  const out: string[] = []
+  for (const item of raw) {
+    if (isLearnableId(item) && !masteredSet.has(item) && !seen.has(item)) {
+      seen.add(item)
+      out.push(item)
+      if (out.length >= MAX_FOCUS_IDS) break
+    }
+  }
+  return out
+}
+
 function parseCorrectStreaks(raw: unknown): Record<string, number> {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return {}
   const out: Record<string, number> = {}
@@ -291,6 +308,7 @@ export function loadState(storage: Pick<Storage, 'getItem'>): {
     const market = parseMarketSnapshot(parsed.market)
     const masteredIds = parseMasteredIds(parsed.masteredIds)
     const masteredSet = new Set(masteredIds)
+    const focusIds = parseFocusIds(parsed.focusIds, masteredSet)
     const reviewIds = parseReviewIds(parsed.reviewIds).filter((id) => !masteredSet.has(id))
 
     const unlockedStickers = resolveUnlockedStickers({
@@ -316,6 +334,7 @@ export function loadState(storage: Pick<Storage, 'getItem'>): {
         unlockedStickers,
         reviewIds,
         masteredIds,
+        focusIds,
         correctStreaks: parseCorrectStreaks(parsed.correctStreaks),
         trace,
         picto,

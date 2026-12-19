@@ -10,6 +10,7 @@ defineProps<{
   voiceLabel?: string
   bankScope: BankScope
   masteredCount: number
+  focusCount: number
   totalLearnableCount: number
   suggestedCount: number
   storageMessage: string
@@ -47,7 +48,7 @@ const emit = defineEmits<{
     </header>
 
     <div class="body">
-      <p class="label">已学会的字</p>
+      <p class="label">字库管理与今日重点</p>
       <button
         type="button"
         class="mastered-entry"
@@ -55,11 +56,14 @@ const emit = defineEmits<{
         @click="emit('openMastered')"
       >
         <span class="entry-left">
-          <span class="entry-title">🎓 管理已学会的字</span>
-          <span v-if="suggestedCount > 0" class="entry-sub suggest">
+          <span class="entry-title">🎓 已学会的字 · 📌 今日重点</span>
+          <span v-if="focusCount > 0" class="entry-sub focus">
+            📌 已定 {{ focusCount }} 个今日重点字，游戏优先出题
+          </span>
+          <span v-else-if="suggestedCount > 0" class="entry-sub suggest">
             ⭐ 有 {{ suggestedCount }} 个字连续答对 3 次，可标记毕业
           </span>
-          <span v-else class="entry-sub">点选学会的字，游戏中不再出现</span>
+          <span v-else class="entry-sub">勾掉已学会的字，或挑重点字优先练</span>
         </span>
         <span class="entry-pill" data-mastered-summary>
           {{ masteredCount }} / {{ totalLearnableCount }} ›
@@ -273,6 +277,10 @@ const emit = defineEmits<{
 
 .entry-sub.suggest {
   color: var(--vermilion-dark);
+}
+
+.entry-sub.focus {
+  color: var(--gold-dark);
 }
 
 .entry-pill {

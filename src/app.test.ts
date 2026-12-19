@@ -74,8 +74,16 @@ describe('一起认 app UI flows', () => {
       expect(tab.getAttribute('aria-selected')).toBe('true')
     }
 
-    // 打开设置并点击「隐藏拼音」
-    ;(container.querySelector('[data-open-settings]') as HTMLButtonElement).click()
+    // 短按右上角「设置」只弹长按提示，不会误打开设置页
+    const gearBtn = container.querySelector('[data-open-settings]') as HTMLButtonElement
+    gearBtn.dispatchEvent(new PointerEvent('pointerdown', { button: 0 }))
+    gearBtn.dispatchEvent(new PointerEvent('pointerup', { button: 0 }))
+    await nextTick()
+    expect(container.querySelector('[data-settings-view]')).toBeNull()
+    expect(container.querySelector('[data-hold-tip]')).not.toBeNull()
+
+    // 键盘 Enter（或长按 1 秒）打开设置并点击「隐藏拼音」
+    gearBtn.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }))
     await nextTick()
     expect(container.querySelector('[data-settings-view]')).not.toBeNull()
     ;(container.querySelector('[data-pinyin-off]') as HTMLButtonElement).click()
@@ -96,49 +104,70 @@ describe('一起认 app UI flows', () => {
     unmount()
   })
 
-  it('opens mastered-words sub-view from Settings, filters tabs, and immediately excludes toggled char on return', async () => {
-    globalThis.fetch = vi.fn().mockResolvedValue(
-      new Response(
-        JSON.stringify([{ id: 'v0.3.0', version: '0.3.0', date: '2026-12-18', summary: 'mastered' }]),
-        { status: 200, headers: { 'Content-Type': 'application/json' } },
-      ),
-    ) as typeof fetch
-    const { container, session, unmount } = mountApp()
-    await nextTick()
+  it('opens word wall via parent long-press lock, supports focus words and mastered filters, and updates live round', async () => {
+    vi.useFakeTimers()
+    try {
+      globalThis.fetch = vi.fn().mockResolvedValue(
+        new Response(
+          JSON.stringify([{ id: 'v0.5.0', version: '0.5.0', date: '2026-12-19', summary: 'p0' }]),
+          { status: 200, headers: { 'Content-Type': 'application/json' } },
+        ),
+      ) as typeof fetch
+      const { container, session, unmount } = mountApp()
+      await nextTick()
 
-    const initialTraceId = session.traceQuestion.value!.traceId
-    // 预设该字已连对 3 次，验证小星星建议区出现
-    session.state.correctStreaks[initialTraceId] = 3
+      const initialTraceId = session.traceQuestion.value!.traceId
+      // 预设该字已连对 3 次，验证小星星建议区出现
+      session.state.correctStreaks[initialTraceId] = 3
 
-    // 打开设置 -> 进入「已学会的字」子页
-    ;(container.querySelector('[data-open-settings]') as HTMLButtonElement).click()
-    await nextTick()
-    expect(container.querySelector('[data-open-mastered]')).not.toBeNull()
-    ;(container.querySelector('[data-open-mastered]') as HTMLButtonElement).click()
-    await nextTick()
+      // 长按 1 秒打开设置 -> 进入「已学会的字 / 今日重点」子页
+      const gearBtn = container.querySelector('[data-open-settings]') as HTMLButtonElement
+      gearBtn.dispatchEvent(new PointerEvent('pointerdown', { button: 0 }))
+      vi.advanceTimersByTime(1050)
+      await nextTick()
+      expect(container.querySelector('[data-open-mastered]')).not.toBeNull()
+      ;(container.querySelector('[data-open-mastered]') as HTMLButtonElement).click()
+      await nextTick()
 
-    expect(container.querySelector('[data-mastered-view]')).not.toBeNull()
-    expect(container.querySelectorAll('[data-master-tile]').length).toBe(64)
-    expect(container.querySelector('[data-master-suggest-box]')).not.toBeNull()
+      expect(container.querySelector('[data-mastered-view]')).not.toBeNull()
+      expect(container.querySelectorAll('[data-master-tile]').length).toBe(64)
+      expect(container.querySelector('[data-master-suggest-box]')).not.toBeNull()
 
-    // 点选当前在学字标为已学会
-    ;(container.querySelector(`[data-master-tile="${initialTraceId}"]`) as HTMLButtonElement).click()
-    await nextTick()
+      // 切到「📌 挑今日重点」模式并勾选「红」
+      ;(container.querySelector('[data-wall-mode="focus"]') as HTMLButtonElement).click()
+      await nextTick()
+      ;(container.querySelector('[data-master-tile="hong"]') as HTMLButtonElement).click()
+      await nextTick()
+      expect(container.querySelector('[data-focus-banner]')).not.toBeNull()
+      ;(container.querySelector('[data-master-filter="focus"]') as HTMLButtonElement).click()
+      await nextTick()
+      expect(container.querySelectorAll('[data-master-tile]').length).toBe(1)
 
-    // 切到「已学会」筛选，只显示刚勾中的 1 个字
-    ;(container.querySelector('[data-master-filter="mastered"]') as HTMLButtonElement).click()
-    await nextTick()
-    expect(container.querySelectorAll('[data-master-tile]').length).toBe(1)
+      // 切回「全部」与「🎓 标记已学会」模式，勾掉当前在学字
+      ;(container.querySelector('[data-master-filter="all"]') as HTMLButtonElement).click()
+      ;(container.querySelector('[data-wall-mode="mastered"]') as HTMLButtonElement).click()
+      await nextTick()
+      ;(container.querySelector(`[data-master-tile="${initialTraceId}"]`) as HTMLButtonElement).click()
+      await nextTick()
 
-    // 返回设置 -> 返回游戏，该字已立即从当前局移除
-    ;(container.querySelector('[data-mastered-back]') as HTMLButtonElement).click()
-    await nextTick()
-    expect(container.querySelector('[data-settings-view]')).not.toBeNull()
-    expect(container.querySelector('[data-mastered-summary]')?.textContent).toContain('1 / 64')
-    ;(container.querySelector('[data-settings-back]') as HTMLButtonElement).click()
-    await nextTick()
+      // 切到「已学」筛选，只显示刚勾中的 1 个字
+      ;(container.querySelector('[data-master-filter="mastered"]') as HTMLButtonElement).click()
+      await nextTick()
+      expect(container.querySelectorAll('[data-master-tile]').length).toBe(1)
 
-    expect(session.state.trace!.questions.some((q) => q.traceId === initialTraceId)).toBe(false)
-    unmount()
+      // 返回设置 -> 返回游戏，该字已立即从当前局移除
+      ;(container.querySelector('[data-mastered-back]') as HTMLButtonElement).click()
+      await nextTick()
+      expect(container.querySelector('[data-settings-view]')).not.toBeNull()
+      expect(container.querySelector('[data-mastered-summary]')?.textContent).toContain('1 / 64')
+      ;(container.querySelector('[data-settings-back]') as HTMLButtonElement).click()
+      await nextTick()
+
+      expect(session.state.trace!.questions.some((q) => q.traceId === initialTraceId)).toBe(false)
+      expect(session.state.focusIds).toContain('hong')
+      unmount()
+    } finally {
+      vi.useRealTimers()
+    }
   })
 })

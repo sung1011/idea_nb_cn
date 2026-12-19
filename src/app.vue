@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { onMounted, onUnmounted } from 'vue'
+import { onMounted, onUnmounted, ref } from 'vue'
 import allMasteredCard from './components/allMasteredCard.vue'
 import playSwitch from './components/playSwitch.vue'
 import roundComplete from './components/roundComplete.vue'
@@ -18,6 +18,8 @@ import pictoView from './views/pictoView.vue'
 import sandView from './views/sandView.vue'
 import traceView from './views/traceView.vue'
 
+const PARENT_HOLD_MS = 1000
+
 const props = defineProps<{
   session?: AppSession
 }>()
@@ -27,6 +29,67 @@ const versions = useAppVersions()
 const install = useInstallPrompt()
 
 const totalLearnableCount = ALL_LEARNABLE_CHARS.length
+
+// 轻家长锁：长按 1 秒打开设置，防止 5 岁孩子随手点进设置页
+const settingsHolding = ref(false)
+const holdTipVisible = ref(false)
+let holdTimer = 0
+let holdTipTimer = 0
+let holdUnlocked = false
+
+function clearHoldTimers() {
+  if (holdTimer) {
+    window.clearTimeout(holdTimer)
+    holdTimer = 0
+  }
+  if (holdTipTimer) {
+    window.clearTimeout(holdTipTimer)
+    holdTipTimer = 0
+  }
+}
+
+function showHoldTip() {
+  holdTipVisible.value = true
+  if (holdTipTimer) window.clearTimeout(holdTipTimer)
+  holdTipTimer = window.setTimeout(() => {
+    holdTipTimer = 0
+    holdTipVisible.value = false
+  }, 2200)
+}
+
+function onSettingsPointerDown(event: PointerEvent) {
+  if (event.button !== undefined && event.button !== 0) return
+  session.unlockAudio()
+  holdUnlocked = false
+  holdTipVisible.value = false
+  settingsHolding.value = true
+  if (holdTimer) window.clearTimeout(holdTimer)
+  holdTimer = window.setTimeout(() => {
+    holdTimer = 0
+    settingsHolding.value = false
+    holdUnlocked = true
+    session.openSettings()
+  }, PARENT_HOLD_MS)
+}
+
+function onSettingsPointerEnd(showTipIfShort: boolean) {
+  const wasHolding = settingsHolding.value
+  settingsHolding.value = false
+  if (holdTimer) {
+    window.clearTimeout(holdTimer)
+    holdTimer = 0
+  }
+  if (showTipIfShort && wasHolding && !holdUnlocked) {
+    showHoldTip()
+  }
+}
+
+function onSettingsKeydown(event: KeyboardEvent) {
+  if (event.key === 'Enter' || event.key === ' ') {
+    event.preventDefault()
+    session.openSettings()
+  }
+}
 
 function onKeydown(event: KeyboardEvent) {
   session.handleKeydown(event)
@@ -54,6 +117,7 @@ onMounted(() => {
 })
 
 onUnmounted(() => {
+  clearHoldTimers()
   window.removeEventListener('keydown', onKeydown)
   window.removeEventListener('pointerdown', onFirstGesture)
   window.removeEventListener('touchstart', onFirstGesture)
@@ -98,7 +162,7 @@ onUnmounted(() => {
           <span class="seal-stamp" aria-hidden="true">认</span>
           <div class="brand-copy">
             <h1 v-if="session.state.masteredViewOpen" class="brand-title" data-mastered-title>
-              已学会的字
+              字库与重点字
             </h1>
             <h1 v-else-if="session.state.settingsOpen" class="brand-title" data-settings-title>
               家长设置
@@ -138,10 +202,17 @@ onUnmounted(() => {
             v-if="!session.state.settingsOpen && !session.state.masteredViewOpen"
             type="button"
             class="gear"
-            aria-label="设置"
+            :class="{ holding: settingsHolding }"
+            aria-label="长按打开家长设置"
             data-open-settings
-            @click="session.openSettings"
+            @pointerdown="onSettingsPointerDown"
+            @pointerup="onSettingsPointerEnd(true)"
+            @pointerleave="onSettingsPointerEnd(false)"
+            @pointercancel="onSettingsPointerEnd(false)"
+            @contextmenu.prevent
+            @keydown="onSettingsKeydown"
           >
+            <span class="gear-fill" aria-hidden="true" />
             <svg class="gear-icon" viewBox="0 0 24 24" aria-hidden="true">
               <circle cx="12" cy="12" r="3.4" fill="none" stroke="currentColor" stroke-width="2.1" />
               <path
@@ -151,8 +222,12 @@ onUnmounted(() => {
                 stroke-linecap="round"
               />
             </svg>
-            <span>设置</span>
+            <span class="gear-text">{{ settingsHolding ? '按住...' : '设置' }}</span>
           </button>
+
+          <p v-if="holdTipVisible && !session.state.settingsOpen" class="hold-tip" role="status" data-hold-tip>
+            长按 1 秒打开家长设置
+          </p>
 
           <update-popover
             v-if="
@@ -178,12 +253,15 @@ onUnmounted(() => {
       <mastered-words-view
         v-if="session.state.masteredViewOpen"
         :mastered-ids="session.state.masteredIds"
+        :focus-ids="session.state.focusIds"
         :correct-streaks="session.state.correctStreaks"
         :suggested-ids="session.suggestedMasteredIds.value"
         :show-pinyin="session.state.showPinyin"
         :back-label="session.state.masteredReturnTo === 'settings' ? '返回设置' : '返回游戏'"
         @close="session.closeMasteredView"
         @toggle="session.toggleMastered"
+        @toggle-focus="session.toggleFocus"
+        @clear-focus="session.clearAllFocus"
         @accept-suggested="session.markMasteredBatch"
         @clear-all="session.clearAllMastered"
       />
@@ -195,6 +273,7 @@ onUnmounted(() => {
         :voice-label="session.state.voiceLabel"
         :bank-scope="session.state.bankScope"
         :mastered-count="session.state.masteredIds.length"
+        :focus-count="session.state.focusIds.length"
         :total-learnable-count="totalLearnableCount"
         :suggested-count="session.suggestedMasteredIds.value.length"
         :storage-message="session.state.storageMessage"
@@ -488,6 +567,8 @@ onUnmounted(() => {
 }
 
 .gear {
+  position: relative;
+  overflow: hidden;
   display: inline-flex;
   align-items: center;
   gap: 5px;
@@ -500,11 +581,36 @@ onUnmounted(() => {
   font-size: 0.92rem;
   font-weight: 800;
   color: var(--ink);
+  user-select: none;
+  -webkit-user-select: none;
 }
 
 .gear:active {
-  transform: translateY(2px);
-  box-shadow: 0 1px 0 #bfd3cc;
+  transform: translateY(1px);
+}
+
+.gear.holding {
+  border-color: var(--teal);
+  color: var(--teal-dark);
+}
+
+.gear-fill {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, rgba(72, 169, 155, 0.28) 0%, rgba(47, 139, 126, 0.45) 100%);
+  transform-origin: left center;
+  transform: scaleX(0);
+  pointer-events: none;
+}
+
+.gear.holding .gear-fill {
+  animation: gear-hold-fill 1s linear forwards;
+}
+
+.gear-icon,
+.gear-text {
+  position: relative;
+  z-index: 1;
 }
 
 .gear-icon {
@@ -512,6 +618,45 @@ onUnmounted(() => {
   height: 17px;
   color: var(--teal-dark);
   flex-shrink: 0;
+}
+
+.hold-tip {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  z-index: 45;
+  margin: 0;
+  padding: 6px 12px;
+  border-radius: 999px;
+  border: 1.5px solid #93c8be;
+  background: rgba(252, 251, 246, 0.96);
+  box-shadow: 0 6px 16px rgba(34, 62, 58, 0.16);
+  font-size: 0.78rem;
+  font-weight: 800;
+  color: var(--teal-dark);
+  white-space: nowrap;
+  pointer-events: none;
+  animation: tip-pop 0.22s ease;
+}
+
+@keyframes gear-hold-fill {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+
+@keyframes tip-pop {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
 }
 
 @media (max-height: 680px) {

@@ -11,6 +11,7 @@ export type PictoQuestion = {
 export function buildPictoRound(options?: {
   reviewIds?: readonly string[]
   masteredIds?: readonly string[]
+  focusIds?: readonly string[]
   count?: number
   rng?: () => number
 }): PictoQuestion[] {
@@ -18,27 +19,37 @@ export function buildPictoRound(options?: {
   const count = options?.count ?? ROUND_SIZE
   const fullPool = pictoHanziPool()
   const masteredSet = new Set(options?.masteredIds ?? [])
+  const focusSet = new Set(options?.focusIds ?? [])
   const activePool = fullPool.filter((item) => !masteredSet.has(item.id))
   if (activePool.length === 0) return []
 
+  const targetCount = Math.min(count, activePool.length)
   const activeIdSet = new Set(activePool.map((item) => item.id))
+
+  const focusTargets = shuffleList(
+    activePool.filter((entry) => focusSet.has(entry.id)),
+    rng,
+  ).slice(0, targetCount)
+  const chosenIds = new Set(focusTargets.map((entry) => entry.id))
 
   const reviewTargets: HanziEntry[] = []
   for (const id of options?.reviewIds ?? []) {
     if (reviewTargets.length >= 2) break
-    if (!activeIdSet.has(id)) continue
-    if (reviewTargets.some((item) => item.id === id)) continue
+    if (!activeIdSet.has(id) || chosenIds.has(id)) continue
     const entry = getHanziById(id)
-    if (entry) reviewTargets.push(entry)
+    if (entry) {
+      reviewTargets.push(entry)
+      chosenIds.add(entry.id)
+    }
   }
 
   const remaining = shuffleList(
-    activePool.filter((entry) => !reviewTargets.some((rev) => rev.id === entry.id)),
+    activePool.filter((entry) => !chosenIds.has(entry.id)),
     rng,
   )
-  const targetCount = Math.min(count, activePool.length)
+  const priority = [...focusTargets, ...reviewTargets].slice(0, targetCount)
   const targets = shuffleList(
-    [...reviewTargets, ...remaining.slice(0, Math.max(0, targetCount - reviewTargets.length))],
+    [...priority, ...remaining.slice(0, Math.max(0, targetCount - priority.length))],
     rng,
   ).slice(0, targetCount)
 

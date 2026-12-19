@@ -243,4 +243,56 @@ describe('appSession lifecycle and persistence across all 5 plays', () => {
     const reloaded = createAppSession({ storage, sound, speech, rng: () => 0.3 })
     expect(reloaded.state.masteredIds).toContain(currentTraceId)
   })
+
+  it('prioritizes focus words across tiers, auto-reveals hint on 2nd miss, and speaks market spokenWin', () => {
+    const storage = createMemoryStorage()
+    const timer = makeManualTimer()
+    const speech = { speak: vi.fn(() => true), cancel: vi.fn() }
+    const sound = { play: vi.fn() }
+
+    const session = createAppSession({
+      storage,
+      sound,
+      speech,
+      schedule: timer.schedule,
+      cancelTimer: timer.cancel,
+      rng: () => 0.25,
+    })
+
+    // 即使在 tier1 范围，把 tier3 的「红」设为今日重点，挖沙宝也会立刻包含「红」
+    session.switchPlay('sand')
+    session.toggleFocus('hong')
+    expect(session.state.focusIds).toEqual(['hong'])
+    expect(session.state.sand!.questions.some((q) => q.targetId === 'hong')).toBe(true)
+
+    // 挖沙宝同一题连续答错 2 次自动展开小图提示
+    const sandQ = session.sandQuestion.value!
+    const wrongOpt = sandQ.optionIds.find((id) => id !== sandQ.targetId)!
+    expect(session.state.sand!.hintShown).toBe(false)
+    session.pickSandTile(wrongOpt)
+    expect(session.state.sand!.hintShown).toBe(false)
+    timer.flushAll()
+    session.pickSandTile(wrongOpt)
+    expect(session.state.sand!.hintShown).toBe(true)
+    timer.flushAll()
+
+    // 逛超市答对时朗读可爱的 phrase.spokenWin 并携带 market_win_<id> 音频键
+    session.switchPlay('market')
+    const marketQ = session.marketQuestion.value!
+    const phrase = getMarketPhraseById(marketQ.phraseId)!
+    speech.speak.mockClear()
+    session.tapShelfTile(phrase.hanziIds[0])
+    session.tapShelfTile(phrase.hanziIds[1])
+    session.submitMarketBasket()
+    expect(speech.speak).toHaveBeenCalledWith(phrase.spokenWin, {
+      audioKey: `market_win_${phrase.id}`,
+      rate: 0.96,
+    })
+
+    // 持久化重进后 focusIds 仍在，且标为已学会会自动移出 focusIds
+    const reloaded = createAppSession({ storage, sound, speech, rng: () => 0.25 })
+    expect(reloaded.state.focusIds).toEqual(['hong'])
+    reloaded.toggleMastered('hong')
+    expect(reloaded.state.focusIds).toEqual([])
+  })
 })

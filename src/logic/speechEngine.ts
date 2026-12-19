@@ -1,3 +1,7 @@
+import { STATIC_AUDIO_KEYS } from '../data/staticAudioKeys'
+
+export { STATIC_AUDIO_KEYS }
+
 export type SpeakFailReason = 'unsupported' | 'error'
 
 export type SpeakVoice = {
@@ -29,6 +33,8 @@ export type SpeakSynth = {
 export type AudioClipPlayer = {
   play(url: string): Promise<boolean>
   stop(): void
+  unlock?: () => void
+  setOnEnded?: (cb: (() => void) | null) => void
 }
 
 export type SpeechEngine = {
@@ -37,13 +43,6 @@ export type SpeechEngine = {
   unlock?: () => void
   describeVoice?: () => string
 }
-
-/**
- * 预生成静态音频白名单。
- * 将来在 public/audio/<audioKey>.mp3 放入爸妈录音或 TTS 音频后，在此注册对应 key，
- * 引擎即可自动优先播放静态音频，加载失败时无缝回退至 Web Speech API。
- */
-export const STATIC_AUDIO_KEYS: ReadonlySet<string> = new Set<string>()
 
 /**
  * 强引用活跃的 SpeechSynthesisUtterance，防止 Chrome / Safari 垃圾回收提前中止朗读。
@@ -193,18 +192,73 @@ export function wrapBrowserSynth(raw: SpeechSynthesis | undefined | null): Speak
   }
 }
 
+// 44 字节静音 WAV，用于在首次点击手势时解锁 iOS Safari 音频播放通道
+const SILENT_WAV_DATA_URI =
+  'data:audio/wav;base64,UklGRigAAABXQVZFZm10IBIAAAABAAEARKwAAIhYAQACABAAAABkYXRhAgAAAAEA'
+
 export function createBrowserAudioPlayer(): AudioClipPlayer {
   let active: HTMLAudioElement | null = null
+  let unlocked = false
+  let onEndedCb: (() => void) | null = null
+
+  function ensureAudio(): HTMLAudioElement | null {
+    if (typeof Audio === 'undefined') return null
+    if (!active) {
+      active = new Audio()
+      active.preload = 'auto'
+      active.onended = () => {
+        onEndedCb?.()
+      }
+      active.onerror = () => {
+        onEndedCb?.()
+      }
+    }
+    return active
+  }
+
   return {
-    async play(url: string): Promise<boolean> {
-      if (typeof Audio === 'undefined') return false
+    unlock() {
+      if (unlocked) return
+      const audio = ensureAudio()
+      if (!audio) return
+      unlocked = true
       try {
-        if (active) {
-          active.pause()
-          active.currentTime = 0
+        // 仅在尚未播放真实音频时用极短静音数据解锁移动端自动播放限制
+        if (!audio.src || audio.paused) {
+          audio.src = SILENT_WAV_DATA_URI
+          audio.muted = true
+          const p = audio.play()
+          if (p && typeof p.then === 'function') {
+            void p
+              .then(() => {
+                if (audio.src === SILENT_WAV_DATA_URI) {
+                  audio.pause()
+                  audio.currentTime = 0
+                }
+                audio.muted = false
+              })
+              .catch(() => {
+                audio.muted = false
+              })
+          } else {
+            audio.muted = false
+          }
         }
-        const audio = new Audio(url)
-        active = audio
+      } catch {
+        audio.muted = false
+      }
+    },
+    setOnEnded(cb) {
+      onEndedCb = cb
+    },
+    async play(url: string): Promise<boolean> {
+      const audio = ensureAudio()
+      if (!audio) return false
+      try {
+        audio.pause()
+        audio.muted = false
+        audio.src = url
+        audio.currentTime = 0
         await audio.play()
         return true
       } catch {
@@ -219,7 +273,6 @@ export function createBrowserAudioPlayer(): AudioClipPlayer {
       } catch {
         // ignore
       }
-      active = null
     },
   }
 }
@@ -400,8 +453,16 @@ export function createSpeechEngine(options: {
     return true
   }
 
+  let activeClipSeq = 0
+  clipPlayer?.setOnEnded?.(() => {
+    if (activeClipSeq === speakSeq) {
+      setSpeaking(false)
+    }
+  })
+
   return {
     unlock() {
+      clipPlayer?.unlock?.()
       if (unlocked || !synth) return
       unlocked = true
       try {
@@ -412,6 +473,9 @@ export function createSpeechEngine(options: {
       }
     },
     describeVoice() {
+      if (audioKeys.size > 0 && clipPlayer) {
+        return '内置温暖女声语音包（离线 MP3 · 自动回退本机语音）'
+      }
       if (!synth) return '当前浏览器不支持语音朗读'
       const picked = pickZhVoice(synth.getVoices())
       if (!picked) return '系统默认中文语音（zh-CN）'
@@ -424,12 +488,20 @@ export function createSpeechEngine(options: {
       const key = opts?.audioKey
       if (key && audioKeys.has(key) && clipPlayer) {
         clearTimers()
+        try {
+          if (synth?.isBusy()) synth.cancel()
+        } catch {
+          // ignore
+        }
         speakSeq += 1
+        const seq = speakSeq
+        activeClipSeq = seq
         setSpeaking(true)
         void clipPlayer.play(audioUrl(key)).then((ok) => {
+          if (seq !== speakSeq) return
           if (!ok) {
             speakViaSynth(text, opts?.rate)
-          } else {
+          } else if (!clipPlayer.setOnEnded) {
             setSpeaking(false)
           }
         })
@@ -439,6 +511,7 @@ export function createSpeechEngine(options: {
     },
     cancel() {
       speakSeq += 1
+      activeClipSeq = 0
       clearTimers()
       clipPlayer?.stop()
       setSpeaking(false)
