@@ -32,7 +32,7 @@ describe('hanziBank and marketPhrases integrity', () => {
   })
 
   it('builds every market phrase strictly from characters inside HANZI_BANK', () => {
-    expect(MARKET_PHRASES.length).toBeGreaterThanOrEqual(25)
+    expect(MARKET_PHRASES).toHaveLength(60)
     const ids = new Set<string>()
     for (const item of MARKET_PHRASES) {
       expect(ids.has(item.id)).toBe(false)

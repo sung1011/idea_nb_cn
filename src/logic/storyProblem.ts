@@ -1,4 +1,4 @@
-import { getHanziById, HANZI_BANK, type HanziEntry } from '../data/hanziBank'
+import { getHanziById, HANZI_BANK, hanziForScope, type BankScope, type HanziEntry } from '../data/hanziBank'
 import {
   getStorySentenceById,
   STORY_SENTENCES,
@@ -73,6 +73,7 @@ function chooseBlankIndex(
   masteredSet: ReadonlySet<string>,
   focusSet: ReadonlySet<string>,
   reviewSet: ReadonlySet<string>,
+  scopeSet: ReadonlySet<string> | null,
 ): number | null {
   const unmasteredIndices: number[] = []
   for (let i = 0; i < sentence.tokens.length; i += 1) {
@@ -96,6 +97,23 @@ function chooseBlankIndex(
     return id ? reviewSet.has(id) : false
   })
   if (reviewHit !== undefined) return reviewHit
+
+  // 其次优先选当前分册范围内的预设或待学字
+  if (scopeSet) {
+    const defaultId = sentence.tokens[sentence.defaultBlankIndex]?.hanziId
+    if (
+      unmasteredIndices.includes(sentence.defaultBlankIndex) &&
+      defaultId &&
+      scopeSet.has(defaultId)
+    ) {
+      return sentence.defaultBlankIndex
+    }
+    const scopeHit = unmasteredIndices.find((i) => {
+      const id = sentence.tokens[i]?.hanziId
+      return id ? scopeSet.has(id) : false
+    })
+    if (scopeHit !== undefined) return scopeHit
+  }
 
   // 其次使用预设主挖空位
   if (unmasteredIndices.includes(sentence.defaultBlankIndex)) {
@@ -123,12 +141,13 @@ function computeKnownRatio(
 }
 
 /**
- * 构建「小画书」一轮题目（默认 10 句）：
+ * 构建「小画书」一轮题目（默认 10 句，支持 5 题短局）：
  * - 核心策略「以熟带生」：优先挑选句中其他字大多已学会、只挖空 1 个重点/待学字的句子
+ * - 若传入 scope，优先选择目标字落在当前分册范围内的句子，避免初学者频繁遇到高册生字
  * - 若某句中所有关联汉字均已标记「已学会」，则跳过该句
- * - 若所有句子都已全部学会，返回空数组以触发全毕业祝贺卡
  */
 export function buildStoryRound(options: {
+  scope?: BankScope
   masteredIds?: readonly string[]
   focusIds?: readonly string[]
   reviewIds?: readonly string[]
@@ -140,33 +159,37 @@ export function buildStoryRound(options: {
   const masteredSet = new Set(options.masteredIds ?? [])
   const focusSet = new Set((options.focusIds ?? []).filter((id) => !masteredSet.has(id)))
   const reviewSet = new Set((options.reviewIds ?? []).filter((id) => !masteredSet.has(id)))
+  const scopeSet = options.scope ? new Set(hanziForScope(options.scope).map((e) => e.id)) : null
 
   type Candidate = {
     sentence: StorySentence
     blankIndex: number
     targetId: string
     priority: number
+    inScope: number
     knownRatio: number
     tie: number
   }
 
   const candidates: Candidate[] = []
   for (const sentence of STORY_SENTENCES) {
-    const blankIndex = chooseBlankIndex(sentence, masteredSet, focusSet, reviewSet)
+    const blankIndex = chooseBlankIndex(sentence, masteredSet, focusSet, reviewSet, scopeSet)
     if (blankIndex === null) continue
     const targetId = sentence.tokens[blankIndex]?.hanziId
     if (!targetId || !getHanziById(targetId)) continue
 
-    let priority = 0
+    let priority = 1
     if (focusSet.has(targetId)) priority = 3
     else if (reviewSet.has(targetId)) priority = 2
-    else priority = 1
+
+    const inScope = scopeSet ? (scopeSet.has(targetId) ? 1 : 0) : 1
 
     candidates.push({
       sentence,
       blankIndex,
       targetId,
       priority,
+      inScope,
       knownRatio: computeKnownRatio(sentence, blankIndex, masteredSet),
       tie: rng(),
     })
@@ -176,6 +199,7 @@ export function buildStoryRound(options: {
 
   candidates.sort((a, b) => {
     if (b.priority !== a.priority) return b.priority - a.priority
+    if (b.inScope !== a.inScope) return b.inScope - a.inScope
     // 以熟带生：周边熟字比例越高越靠前（带一点随机抖动避免每次完全同序）
     const scoreA = a.knownRatio + a.tie * 0.25
     const scoreB = b.knownRatio + b.tie * 0.25

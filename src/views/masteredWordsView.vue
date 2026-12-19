@@ -27,11 +27,21 @@ const emit = defineEmits<{
   toggleFocus: [id: string]
   clearFocus: []
   acceptSuggested: [ids: readonly string[]]
+  batchMastered: [ids: readonly string[], mastered: boolean]
   clearAll: []
 }>()
 
 const filter = ref<FilterTab>('all')
 const editMode = ref<EditMode>('mastered')
+const searchQuery = ref('')
+
+function stripPinyinTones(value: string): string {
+  return value
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/ü/g, 'v')
+    .toLowerCase()
+}
 
 const masteredSet = computed(() => new Set(props.masteredIds))
 const focusSet = computed(() => new Set(props.focusIds))
@@ -58,21 +68,32 @@ const focusChars = computed(() =>
 const visibleGroups = computed(() => {
   const mSet = masteredSet.value
   const fSet = focusSet.value
+  const rawQuery = searchQuery.value.trim()
+  const normQuery = stripPinyinTones(rawQuery)
+
   return LEARNABLE_GROUPS.map((group) => {
     const groupTotal = group.items.length
     const groupMastered = group.items.filter((item) => mSet.has(item.id)).length
+    const allGroupMastered = groupTotal > 0 && groupMastered === groupTotal
     const items = group.items.filter((item) => {
       const isMastered = mSet.has(item.id)
       const isFocused = fSet.has(item.id)
-      if (filter.value === 'learning') return !isMastered
-      if (filter.value === 'focus') return isFocused
-      if (filter.value === 'mastered') return isMastered
+      if (filter.value === 'learning' && isMastered) return false
+      if (filter.value === 'focus' && !isFocused) return false
+      if (filter.value === 'mastered' && !isMastered) return false
+      if (rawQuery) {
+        const hitChar = item.char.includes(rawQuery) || item.word.includes(rawQuery)
+        const hitPy = stripPinyinTones(item.pinyin).includes(normQuery)
+        if (!hitChar && !hitPy) return false
+      }
       return true
     })
     return {
       ...group,
       groupTotal,
       groupMastered,
+      allGroupMastered,
+      allIds: group.items.map((item) => item.id),
       items,
     }
   }).filter((group) => group.items.length > 0)
@@ -88,6 +109,10 @@ function onTileClick(id: string) {
   } else {
     emit('toggle', id)
   }
+}
+
+function onGroupBatchToggle(ids: readonly string[], allMastered: boolean) {
+  emit('batchMastered', ids, !allMastered)
 }
 </script>
 
@@ -138,6 +163,27 @@ function onTileClick(id: string) {
         @click="editMode = 'focus'"
       >
         📌 挑今日重点 ({{ focusCount }}/{{ MAX_FOCUS_IDS }})
+      </button>
+    </div>
+
+    <!-- 快捷搜字 / 拼音定位 -->
+    <div class="search-row">
+      <input
+        v-model="searchQuery"
+        type="search"
+        class="search-input"
+        placeholder="🔎 搜汉字、词组或拼音（如 猫 / mao / 春）"
+        aria-label="搜索汉字或拼音"
+        data-master-search
+      />
+      <button
+        v-if="searchQuery"
+        type="button"
+        class="search-clear"
+        aria-label="清空搜索"
+        @click="searchQuery = ''"
+      >
+        清空
       </button>
     </div>
 
@@ -227,7 +273,10 @@ function onTileClick(id: string) {
     </div>
 
     <p v-if="visibleGroups.length === 0" class="empty-note" data-master-empty>
-      <template v-if="filter === 'mastered'">
+      <template v-if="searchQuery.trim()">
+        没有找到匹配「{{ searchQuery.trim() }}」的汉字，换个词或拼音试试。
+      </template>
+      <template v-else-if="filter === 'mastered'">
         还没有标记已学会的字，切到「全部」点选即可。
       </template>
       <template v-else-if="filter === 'focus'">
@@ -241,11 +290,23 @@ function onTileClick(id: string) {
     <!-- 分组宣纸米字格字墙 -->
     <div v-for="group in visibleGroups" :key="group.id" class="group-block">
       <div class="group-head">
-        <div>
+        <div class="group-meta">
           <h3 class="group-title">{{ group.title }}</h3>
           <p class="group-sub">{{ group.subtitle }}</p>
         </div>
-        <span class="group-count">{{ group.groupMastered }} / {{ group.groupTotal }}</span>
+        <div class="group-actions">
+          <span class="group-count">{{ group.groupMastered }} / {{ group.groupTotal }}</span>
+          <button
+            v-if="editMode === 'mastered'"
+            type="button"
+            class="group-batch-btn"
+            :class="{ done: group.allGroupMastered }"
+            :data-group-toggle="group.id"
+            @click="onGroupBatchToggle(group.allIds, group.allGroupMastered)"
+          >
+            {{ group.allGroupMastered ? '取消本册' : '本册全学' }}
+          </button>
+        </div>
       </div>
 
       <div class="tile-grid">
@@ -708,6 +769,77 @@ function onTileClick(id: string) {
 
 .clear-btn:active {
   transform: translateY(2px);
+}
+
+.search-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.search-input {
+  flex: 1;
+  min-width: 0;
+  min-height: 44px;
+  padding: 8px 13px;
+  border: 1.8px solid var(--line-paper);
+  border-radius: 16px;
+  background: rgba(255, 254, 251, 0.94);
+  font-size: 0.92rem;
+  font-weight: 700;
+  color: var(--ink);
+  box-shadow: inset 0 1px 3px rgba(34, 62, 58, 0.06);
+}
+
+.search-input:focus {
+  outline: none;
+  border-color: var(--teal);
+  box-shadow: 0 0 0 3px rgba(72, 169, 155, 0.22);
+}
+
+.search-clear {
+  flex-shrink: 0;
+  min-height: 44px;
+  padding: 6px 12px;
+  border: 1.6px solid var(--line-paper);
+  border-radius: 14px;
+  background: linear-gradient(180deg, #fffefb 0%, #eff5f1 100%);
+  font-size: 0.84rem;
+  font-weight: 800;
+  color: var(--muted);
+}
+
+.group-meta {
+  min-width: 0;
+}
+
+.group-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.group-batch-btn {
+  min-height: 32px;
+  padding: 4px 10px;
+  border: 1.5px solid #93c8be;
+  border-radius: 999px;
+  background: var(--teal-wash);
+  color: var(--teal-dark);
+  font-size: 0.78rem;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+.group-batch-btn.done {
+  border-color: rgba(214, 91, 74, 0.45);
+  background: var(--vermilion-wash);
+  color: var(--vermilion-dark);
+}
+
+.group-batch-btn:active {
+  transform: scale(0.96);
 }
 
 @media (min-width: 760px) and (orientation: landscape) {

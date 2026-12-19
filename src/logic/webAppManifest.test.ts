@@ -21,7 +21,7 @@ describe('web app manifest, versions, and icon assets', () => {
     }
     const html = readFileSync(resolve(process.cwd(), 'index.html'), 'utf8')
 
-    expect(pkg.version).toBe('0.6.0')
+    expect(pkg.version).toBe('0.7.0')
     expect(versions[0]?.version).toBe(pkg.version)
     expect(manifest.name).toBe('一起认')
     expect(manifest.short_name).toBe('一起认')
@@ -29,6 +29,7 @@ describe('web app manifest, versions, and icon assets', () => {
     expect(manifest.scope).toBe('/idea_nb_cn/')
     expect(html).toContain('<title>一起认</title>')
     expect(html).toContain('/idea_nb_cn/manifest.webmanifest')
+    expect(existsSync(resolve(process.cwd(), 'public/sw.js'))).toBe(true)
 
     for (const icon of ['favicon-32.png', 'apple-touch-icon.png', 'icon-192.png', 'icon-512.png']) {
       expect(existsSync(resolve(process.cwd(), `public/icons/${icon}`))).toBe(true)

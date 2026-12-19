@@ -1,3 +1,5 @@
+import { MARKET_PHRASES_EXTRA } from './marketPhrasesExtra'
+
 export type MarketPhrase = {
   id: string
   /** 两个字的 ID，按顺序对应购物篮两格 */
@@ -13,10 +15,10 @@ export type MarketPhrase = {
 }
 
 /**
- * 30 组由 60 字库自然拼成的双字词，覆盖颜色、大小、动物、水果、自然与日常动作。
- * 两个字全部来自 HANZI_BANK，保证零识字孩子通过图画心愿卡 + 语音就能听懂，并把两个汉字木牌放进购物篮。
+ * 60 组由 150 字库自然拼成的双字词（基础 30 组 + 进阶第 4–6 册 30 组），
+ * 覆盖颜色、大小、动物、水果、四季自然与日常用品。
  */
-export const MARKET_PHRASES: readonly MarketPhrase[] = [
+const BASE_MARKET_PHRASES: readonly MarketPhrase[] = [
   {
     id: 'hong_hua',
     hanziIds: ['hong', 'hua'],
@@ -257,6 +259,11 @@ export const MARKET_PHRASES: readonly MarketPhrase[] = [
     spokenWin: '抱一抱！红心，送给你一颗大爱心！',
     mood: 'berry',
   },
+]
+
+export const MARKET_PHRASES: readonly MarketPhrase[] = [
+  ...BASE_MARKET_PHRASES,
+  ...MARKET_PHRASES_EXTRA,
 ]
 
 const PHRASE_BY_ID = new Map<string, MarketPhrase>(MARKET_PHRASES.map((item) => [item.id, item]))

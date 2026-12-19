@@ -21,6 +21,7 @@ import {
 } from '../logic/marketProblem'
 import { buildPictoRound, type PictoQuestion } from '../logic/pictoProblem'
 import { ROUND_SIZE, type PlayKind } from '../logic/playKind'
+import { exportProgressCode, importProgressCode } from '../logic/progressBackup'
 import { buildSandRound, type SandQuestion } from '../logic/sandProblem'
 import { createSoundPlayer, type SoundPlayer } from '../logic/soundEffects'
 import { createSpeechEngine, type SpeechEngine } from '../logic/speechEngine'
@@ -45,6 +46,7 @@ import {
   type MarketSnapshot,
   type PersistedState,
   type PictoSnapshot,
+  type RoundSizeOption,
   type SandSnapshot,
   type StorySnapshot,
   type TraceSnapshot,
@@ -92,6 +94,7 @@ export function createAppSession(deps: SessionDeps = {}) {
     showPinyin: loaded.state.showPinyin,
     soundEnabled: loaded.state.soundEnabled,
     bankScope: loaded.state.bankScope,
+    roundSize: loaded.state.roundSize as RoundSizeOption,
     activePlay: loaded.state.activePlay,
     stickerBag: loaded.state.stickerBag as StickerBag,
     unlockedStickers: loaded.state.unlockedStickers as StickerId[],
@@ -204,6 +207,7 @@ export function createAppSession(deps: SessionDeps = {}) {
       showPinyin: state.showPinyin,
       soundEnabled: state.soundEnabled,
       bankScope: state.bankScope,
+      roundSize: state.roundSize,
       activePlay: state.activePlay,
       stickerBag: { order: state.stickerBag.order.slice(), next: state.stickerBag.next },
       unlockedStickers: state.unlockedStickers.slice(),
@@ -276,7 +280,7 @@ export function createAppSession(deps: SessionDeps = {}) {
       questions: buildTraceRound({
         masteredIds: ignoreMastered ? [] : state.masteredIds,
         focusIds: ignoreMastered ? [] : state.focusIds,
-        count: ROUND_SIZE,
+        count: state.roundSize,
         rng,
       }),
       index: 0,
@@ -292,7 +296,7 @@ export function createAppSession(deps: SessionDeps = {}) {
         reviewIds: state.reviewIds,
         masteredIds: ignoreMastered ? [] : state.masteredIds,
         focusIds: ignoreMastered ? [] : state.focusIds,
-        count: ROUND_SIZE,
+        count: state.roundSize,
         rng,
       }),
       index: 0,
@@ -309,7 +313,7 @@ export function createAppSession(deps: SessionDeps = {}) {
         reviewIds: state.reviewIds,
         masteredIds: ignoreMastered ? [] : state.masteredIds,
         focusIds: ignoreMastered ? [] : state.focusIds,
-        count: ROUND_SIZE,
+        count: state.roundSize,
         rng,
       }),
       index: 0,
@@ -326,7 +330,7 @@ export function createAppSession(deps: SessionDeps = {}) {
         reviewIds: state.reviewIds,
         masteredIds: ignoreMastered ? [] : state.masteredIds,
         focusIds: ignoreMastered ? [] : state.focusIds,
-        count: ROUND_SIZE,
+        count: state.roundSize,
         rng,
       }),
       index: 0,
@@ -339,10 +343,11 @@ export function createAppSession(deps: SessionDeps = {}) {
     return {
       phase: 'play',
       questions: buildMarketRound({
+        scope: state.bankScope,
         reviewIds: state.reviewIds,
         masteredIds: ignoreMastered ? [] : state.masteredIds,
         focusIds: ignoreMastered ? [] : state.focusIds,
-        count: ROUND_SIZE,
+        count: state.roundSize,
         rng,
       }),
       index: 0,
@@ -356,10 +361,11 @@ export function createAppSession(deps: SessionDeps = {}) {
     return {
       phase: 'play',
       questions: buildStoryRound({
+        scope: state.bankScope,
         reviewIds: state.reviewIds,
         masteredIds: ignoreMastered ? [] : state.masteredIds,
         focusIds: ignoreMastered ? [] : state.focusIds,
-        count: ROUND_SIZE,
+        count: state.roundSize,
         rng,
       }),
       index: 0,
@@ -399,6 +405,7 @@ export function createAppSession(deps: SessionDeps = {}) {
     const masteredSet = new Set(state.masteredIds)
     state.reviewIds = state.reviewIds.filter((id) => !masteredSet.has(id))
     state.focusIds = state.focusIds.filter((id) => !masteredSet.has(id))
+    const targetLen = state.roundSize || ROUND_SIZE
 
     const traceEligible = TRACE_BANK.filter((e) => !masteredSet.has(e.id)).length
     if (state.trace && state.trace.phase === 'play' && !state.trace.reviewAllRound) {
@@ -406,7 +413,7 @@ export function createAppSession(deps: SessionDeps = {}) {
         .slice(state.trace.index)
         .some((q) => masteredSet.has(q.traceId))
       const canExpand =
-        state.trace.questions.length < Math.min(ROUND_SIZE, traceEligible)
+        state.trace.questions.length < Math.min(targetLen, traceEligible)
       if (hasMastered || canExpand) {
         state.trace = createTraceSnapshot()
       }
@@ -418,7 +425,7 @@ export function createAppSession(deps: SessionDeps = {}) {
         .slice(state.picto.index)
         .some((q) => masteredSet.has(q.targetId))
       const canExpand =
-        state.picto.questions.length < Math.min(ROUND_SIZE, pictoEligible)
+        state.picto.questions.length < Math.min(targetLen, pictoEligible)
       if (hasMastered || canExpand) {
         state.picto = createPictoSnapshot()
       }
@@ -434,7 +441,7 @@ export function createAppSession(deps: SessionDeps = {}) {
         .slice(state.sand.index)
         .some((q) => masteredSet.has(q.targetId))
       const canExpand =
-        state.sand.questions.length < Math.min(ROUND_SIZE, scopeEligible)
+        state.sand.questions.length < Math.min(targetLen, scopeEligible)
       if (hasMastered || canExpand) {
         state.sand = createSandSnapshot()
       }
@@ -445,7 +452,7 @@ export function createAppSession(deps: SessionDeps = {}) {
         .slice(state.fish.index)
         .some((q) => masteredSet.has(q.targetId))
       const canExpand =
-        state.fish.questions.length < Math.min(ROUND_SIZE, scopeEligible)
+        state.fish.questions.length < Math.min(targetLen, scopeEligible)
       if (hasMastered || canExpand) {
         state.fish = createFishSnapshot()
       }
@@ -461,7 +468,7 @@ export function createAppSession(deps: SessionDeps = {}) {
         return masteredSet.has(phrase.hanziIds[0]) && masteredSet.has(phrase.hanziIds[1])
       })
       const canExpand =
-        state.market.questions.length < Math.min(ROUND_SIZE, marketEligible)
+        state.market.questions.length < Math.min(targetLen, marketEligible)
       if (hasMastered || canExpand) {
         state.market = createMarketSnapshot()
       }
@@ -475,7 +482,7 @@ export function createAppSession(deps: SessionDeps = {}) {
         .slice(state.story.index)
         .some((q) => masteredSet.has(q.targetId))
       const canExpand =
-        state.story.questions.length < Math.min(ROUND_SIZE, storyEligible)
+        state.story.questions.length < Math.min(targetLen, storyEligible)
       if (hasMastered || canExpand) {
         state.story = createStorySnapshot()
       }
@@ -1485,6 +1492,120 @@ export function createAppSession(deps: SessionDeps = {}) {
     persist()
   }
 
+  function setRoundSize(size: RoundSizeOption) {
+    unlockAudio()
+    if (state.roundSize === size) return
+    sound.play('tap')
+    state.roundSize = size
+    // 尚未开始答题（index === 0）的进行中局立刻切换题量，答到一半的旧局保持原样
+    if (state.trace && state.trace.phase === 'play' && state.trace.index === 0 && state.trace.completedStrokes === 0) {
+      state.trace = createTraceSnapshot()
+    }
+    if (state.picto && state.picto.phase === 'play' && state.picto.index === 0) {
+      state.picto = createPictoSnapshot()
+    }
+    if (state.sand && state.sand.phase === 'play' && state.sand.index === 0) {
+      state.sand = createSandSnapshot()
+    }
+    if (state.fish && state.fish.phase === 'play' && state.fish.index === 0) {
+      state.fish = createFishSnapshot()
+    }
+    if (state.market && state.market.phase === 'play' && state.market.index === 0 && !state.market.basket[0] && !state.market.basket[1]) {
+      state.market = createMarketSnapshot()
+    }
+    if (state.story && state.story.phase === 'play' && state.story.index === 0) {
+      state.story = createStorySnapshot()
+    }
+    persist()
+  }
+
+  function setMasteredBatch(ids: readonly string[], mastered: boolean) {
+    if (mastered) {
+      markMasteredBatch(ids)
+      return
+    }
+    unlockAudio()
+    const removeSet = new Set(ids)
+    const next = state.masteredIds.filter((id) => !removeSet.has(id))
+    if (next.length === state.masteredIds.length) return
+    state.masteredIds = next
+    sound.play('tap')
+    syncInProgressRoundsWithMastered()
+    persist()
+  }
+
+  function focusTrickyWords(ids: readonly string[]) {
+    unlockAudio()
+    const masteredSet = new Set(state.masteredIds)
+    const next = state.focusIds.slice()
+    let added = 0
+    for (const id of ids) {
+      if (next.length >= MAX_FOCUS_IDS) break
+      if (isLearnableId(id) && !masteredSet.has(id) && !next.includes(id)) {
+        next.push(id)
+        added += 1
+      }
+    }
+    if (added === 0) return 0
+    state.focusIds = next
+    sound.play('pop')
+    syncInProgressRoundsWithFocus()
+    persist()
+    return added
+  }
+
+  function exportBackupCode(): string {
+    return exportProgressCode({
+      showPinyin: state.showPinyin,
+      soundEnabled: state.soundEnabled,
+      bankScope: state.bankScope,
+      roundSize: state.roundSize,
+      masteredIds: state.masteredIds,
+      focusIds: state.focusIds,
+      reviewIds: state.reviewIds,
+      correctStreaks: state.correctStreaks,
+      unlockedStickers: state.unlockedStickers,
+      stickerBag: state.stickerBag,
+    })
+  }
+
+  function importBackupCode(raw: string): { ok: boolean; message: string } {
+    unlockAudio()
+    const parsed = importProgressCode(raw)
+    if (!parsed.ok) {
+      sound.play('wrong')
+      return { ok: false, message: parsed.error }
+    }
+    clearPendingTimer()
+    clearFeedback()
+    speech.cancel()
+    const data = parsed.data
+    state.showPinyin = data.showPinyin
+    state.soundEnabled = data.soundEnabled
+    state.bankScope = data.bankScope
+    state.roundSize = data.roundSize
+    state.masteredIds = data.masteredIds
+    state.focusIds = data.focusIds
+    state.reviewIds = data.reviewIds
+    state.correctStreaks = { ...data.correctStreaks }
+    state.unlockedStickers = data.unlockedStickers
+    state.stickerBag = data.stickerBag
+    state.wrongAttemptsOnCurrent = 0
+    // 重置未完成旧局，确保恢复的已学会字、重点字与题量立刻生效
+    state.trace = state.activePlay === 'trace' ? createTraceSnapshot() : null
+    state.picto = state.activePlay === 'picto' ? createPictoSnapshot() : null
+    state.sand = state.activePlay === 'sand' ? createSandSnapshot() : null
+    state.fish = state.activePlay === 'fish' ? createFishSnapshot() : null
+    state.market = state.activePlay === 'market' ? createMarketSnapshot() : null
+    state.story = state.activePlay === 'story' ? createStorySnapshot() : null
+    sound.play('correct')
+    persist()
+    return {
+      ok: true,
+      message: `已恢复 ${data.masteredIds.length} 个已学会字、${data.unlockedStickers.length} 枚贴纸与设置！`,
+    }
+  }
+
   function askReset() {
     unlockAudio()
     sound.play('tap')
@@ -1508,6 +1629,7 @@ export function createAppSession(deps: SessionDeps = {}) {
     state.showPinyin = true
     state.soundEnabled = true
     state.bankScope = 'tier1'
+    state.roundSize = 10
     state.activePlay = 'trace'
     state.stickerBag = emptyStickerBag()
     state.unlockedStickers = []
@@ -1654,8 +1776,10 @@ export function createAppSession(deps: SessionDeps = {}) {
     closeMasteredView,
     toggleMastered,
     markMasteredBatch,
+    setMasteredBatch,
     clearAllMastered,
     toggleFocus,
+    focusTrickyWords,
     clearAllFocus,
     startReviewAllRound,
     switchPlay,
@@ -1667,6 +1791,9 @@ export function createAppSession(deps: SessionDeps = {}) {
     setShowPinyin,
     setSoundEnabled,
     setBankScope,
+    setRoundSize,
+    exportBackupCode,
+    importBackupCode,
     askReset,
     cancelReset,
     confirmReset,

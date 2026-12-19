@@ -331,4 +331,39 @@ describe('appSession lifecycle and persistence across all 5 plays', () => {
     expect(reloaded.state.activePlay).toBe('story')
     expect(reloaded.state.story?.index).toBe(1)
   })
+
+  it('supports 5-question short rounds, per-book batch toggle, tricky focus, and backup export/import', () => {
+    const storage = createMemoryStorage()
+    const speech = { speak: vi.fn(() => true), cancel: vi.fn() }
+    const sound = { play: vi.fn() }
+
+    const session = createAppSession({ storage, sound, speech, rng: () => 0.2 })
+    expect(session.state.trace!.questions).toHaveLength(10)
+
+    // 切换为 5 题短局，尚未开始答题的当前局立刻更新为 5 题
+    session.setRoundSize(5)
+    expect(session.state.roundSize).toBe(5)
+    expect(session.state.trace!.questions).toHaveLength(5)
+
+    // 批量标记并批量取消
+    session.setMasteredBatch(['ri', 'yue', 'shan'], true)
+    expect(session.state.masteredIds).toEqual(['ri', 'yue', 'shan'])
+    session.setMasteredBatch(['yue'], false)
+    expect(session.state.masteredIds).toEqual(['ri', 'shan'])
+
+    // 易错字一键加入今日重点
+    const added = session.focusTrickyWords(['mao', 'gou'])
+    expect(added).toBe(2)
+    expect(session.state.focusIds).toEqual(['mao', 'gou'])
+
+    // 导出备份码并恢复到全新设备存储
+    const code = session.exportBackupCode()
+    const freshStorage = createMemoryStorage()
+    const deviceB = createAppSession({ storage: freshStorage, sound, speech, rng: () => 0.2 })
+    const res = deviceB.importBackupCode(code)
+    expect(res.ok).toBe(true)
+    expect(deviceB.state.roundSize).toBe(5)
+    expect(deviceB.state.masteredIds).toEqual(['ri', 'shan'])
+    expect(deviceB.state.focusIds).toEqual(['mao', 'gou'])
+  })
 })

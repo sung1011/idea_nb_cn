@@ -1,4 +1,4 @@
-import { getHanziById, HANZI_BANK } from '../data/hanziBank'
+import { getHanziById, HANZI_BANK, hanziForScope, type BankScope } from '../data/hanziBank'
 import { getMarketPhraseById, MARKET_PHRASES, type MarketPhrase } from '../data/marketPhrases'
 import { shuffleList } from './hanziSelection'
 import { ROUND_SIZE } from './playKind'
@@ -58,6 +58,7 @@ function pickShelfIds(
 }
 
 export function buildMarketRound(options?: {
+  scope?: BankScope
   reviewIds?: readonly string[]
   masteredIds?: readonly string[]
   focusIds?: readonly string[]
@@ -68,6 +69,9 @@ export function buildMarketRound(options?: {
   const count = options?.count ?? ROUND_SIZE
   const masteredSet = new Set(options?.masteredIds ?? [])
   const focusSet = new Set((options?.focusIds ?? []).filter((id) => !masteredSet.has(id)))
+  const scopeSet = options?.scope
+    ? new Set(hanziForScope(options.scope).map((item) => item.id))
+    : null
 
   // 以熟带生：只要双字词里至少有一个字还在学就保留；两字都已学会才跳过
   const eligiblePhrases = MARKET_PHRASES.filter(
@@ -95,10 +99,22 @@ export function buildMarketRound(options?: {
   ).slice(0, 2)
   for (const p of reviewPhrases) usedIds.add(p.id)
 
-  const rest = shuffleList(
-    eligiblePhrases.filter((item) => !usedIds.has(item.id)),
+  const remaining = eligiblePhrases.filter((item) => !usedIds.has(item.id))
+  // 优先推送当前分册范围内的词组（不足时温和补齐其他词组，保证不空局）
+  const inScope = scopeSet
+    ? shuffleList(
+        remaining.filter(
+          (item) => scopeSet.has(item.hanziIds[0]) && scopeSet.has(item.hanziIds[1]),
+        ),
+        rng,
+      )
+    : []
+  const inScopeSet = new Set(inScope.map((p) => p.id))
+  const outScope = shuffleList(
+    remaining.filter((item) => !inScopeSet.has(item.id)),
     rng,
   )
+  const rest = [...inScope, ...outScope]
 
   const priority = [...focusPhrases, ...reviewPhrases].slice(0, targetCount)
   const picked = shuffleList(

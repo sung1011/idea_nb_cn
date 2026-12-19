@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, onUnmounted, ref, watch } from 'vue'
 import hanziArt from '../components/hanziArt.vue'
 import hanziText from '../components/hanziText.vue'
 import praiseStamp from '../components/praiseStamp.vue'
@@ -30,7 +30,43 @@ const emit = defineEmits<{
 }>()
 
 const poppedTokenIndex = ref<number | null>(null)
+const readingTokenIndex = ref<number | null>(null)
 let popTimer = 0
+let readTimer = 0
+
+function stopReadingWalk() {
+  if (readTimer && typeof window !== 'undefined') {
+    window.clearInterval(readTimer)
+    readTimer = 0
+  }
+  readingTokenIndex.value = null
+}
+
+watch(
+  () => props.feedback.mood,
+  (mood) => {
+    stopReadingWalk()
+    if (mood !== 'correct' || typeof window === 'undefined') return
+    let step = 0
+    readingTokenIndex.value = 0
+    readTimer = window.setInterval(() => {
+      step += 1
+      if (step >= props.sentence.tokens.length) {
+        stopReadingWalk()
+        return
+      }
+      readingTokenIndex.value = step
+    }, 240)
+  },
+)
+
+onUnmounted(() => {
+  stopReadingWalk()
+  if (popTimer && typeof window !== 'undefined') {
+    window.clearTimeout(popTimer)
+    popTimer = 0
+  }
+})
 
 const target = computed<HanziEntry | undefined>(() => getHanziById(props.question.targetId))
 
@@ -109,7 +145,7 @@ function onTokenTap(tokenIndex: number) {
           </div>
         </div>
 
-        <!-- 句中每个字都可以点读，挖空位等待补齐 -->
+        <!-- 句中每个字都可以点读，挖空位等待补齐，答对后依次跟读高亮 -->
         <div class="sentence-strip" role="group" aria-label="小画书句子" data-story-sentence>
           <button
             v-for="(token, idx) in sentence.tokens"
@@ -120,6 +156,7 @@ function onTokenTap(tokenIndex: number) {
               blank: idx === question.blankIndex && feedback.mood !== 'correct',
               filled: idx === question.blankIndex && feedback.mood === 'correct',
               popped: poppedTokenIndex === idx,
+              reading: readingTokenIndex === idx,
               glowing: feedback.mood === 'correct',
             }"
             :data-story-token="idx"
@@ -364,6 +401,15 @@ function onTokenTap(tokenIndex: number) {
 
 .token-tile.glowing:not(.filled) {
   border-color: #7cc4b7;
+}
+
+.token-tile.reading {
+  transform: translateY(-4px) scale(1.06);
+  border-color: #d65b4a;
+  box-shadow:
+    0 5px 12px rgba(214, 91, 74, 0.24),
+    0 0 0 3px rgba(246, 207, 86, 0.45);
+  z-index: 2;
 }
 
 .blank-q {

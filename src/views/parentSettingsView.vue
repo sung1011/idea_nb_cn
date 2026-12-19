@@ -1,18 +1,23 @@
 <script setup lang="ts">
+import { computed, ref } from 'vue'
 import versionRow from '../components/versionRow.vue'
-import { BANK_SCOPE_OPTIONS, type BankScope } from '../data/hanziBank'
+import { BANK_SCOPE_OPTIONS, getHanziById, type BankScope } from '../data/hanziBank'
 import type { VersionGroup } from '../logic/appVersion'
 import type { InstallKind } from '../logic/installPrompt'
+import { precacheScopeAudio } from '../logic/offlineAudioCache'
+import type { RoundSizeOption } from '../storage/appStorage'
 
-defineProps<{
+const props = defineProps<{
   showPinyin: boolean
   soundEnabled: boolean
   voiceLabel?: string
   bankScope: BankScope
+  roundSize: RoundSizeOption
   masteredCount: number
   focusCount: number
   totalLearnableCount: number
   suggestedCount: number
+  reviewIds: readonly string[]
   storageMessage: string
   resetConfirming: boolean
   buildVersion: string
@@ -23,6 +28,8 @@ defineProps<{
   installKind: InstallKind
   installGuide: string
   installBusy: boolean
+  exportBackup: () => string
+  importBackup: (raw: string) => { ok: boolean; message: string }
 }>()
 
 const emit = defineEmits<{
@@ -31,13 +38,86 @@ const emit = defineEmits<{
   sound: [enabled: boolean]
   testAudio: []
   scope: [scope: BankScope]
+  roundSize: [size: RoundSizeOption]
   openMastered: []
+  focusTricky: [ids: readonly string[]]
   resetAsk: []
   resetCancel: []
   resetConfirm: []
   update: []
   install: []
 }>()
+
+const trickyEntries = computed(() =>
+  props.reviewIds
+    .slice(0, 5)
+    .map((id) => getHanziById(id))
+    .filter((entry): entry is NonNullable<typeof entry> => entry !== undefined),
+)
+
+const trickyNote = ref('')
+const precacheBusy = ref(false)
+const precacheStatus = ref('')
+
+const backupCode = ref('')
+const restoreInput = ref('')
+const backupMsg = ref('')
+const backupMsgOk = ref(true)
+
+function onFocusTricky() {
+  const ids = trickyEntries.value.map((e) => e.id)
+  if (ids.length === 0) return
+  emit('focusTricky', ids)
+  trickyNote.value = `已把 ${trickyEntries.value.map((e) => e.char).join('、')} 加入今日重点！`
+}
+
+async function onPrecacheAudio() {
+  if (precacheBusy.value) return
+  precacheBusy.value = true
+  precacheStatus.value = '正在准备离线缓存本册语音...'
+  try {
+    const res = await precacheScopeAudio({
+      scope: props.bankScope,
+      onProgress: ({ done, total }) => {
+        precacheStatus.value = `正在缓存本册语音 ${done} / ${total}...`
+      },
+    })
+    if (res.ok) {
+      precacheStatus.value = `✅ 已离线缓存 ${res.cached} / ${res.total} 条女声语音，断网也能听！`
+    } else {
+      precacheStatus.value = '当前浏览器不支持离线语音缓存，联网时会自动播放女声。'
+    }
+  } catch {
+    precacheStatus.value = '缓存未完成，请保持联网稍后再试。'
+  } finally {
+    precacheBusy.value = false
+  }
+}
+
+async function onExportBackup() {
+  const code = props.exportBackup()
+  backupCode.value = code
+  backupMsgOk.value = true
+  try {
+    if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
+      await navigator.clipboard.writeText(code)
+      backupMsg.value = '✅ 已复制备份码，可发到微信收藏或备忘录保存。'
+      return
+    }
+  } catch {
+    // fallback below
+  }
+  backupMsg.value = '✅ 备份码已生成，长按下方文本框全选复制即可保存。'
+}
+
+function onImportBackup() {
+  const res = props.importBackup(restoreInput.value)
+  backupMsgOk.value = res.ok
+  backupMsg.value = res.ok ? `✅ ${res.message}` : res.message
+  if (res.ok) {
+    restoreInput.value = ''
+  }
+}
 </script>
 
 <template>
@@ -63,12 +143,34 @@ const emit = defineEmits<{
           <span v-else-if="suggestedCount > 0" class="entry-sub suggest">
             ⭐ 有 {{ suggestedCount }} 个字连续答对 3 次，可标记毕业
           </span>
-          <span v-else class="entry-sub">勾掉已学会的字，或挑重点字优先练</span>
+          <span v-else class="entry-sub">支持搜字、按册批量毕业或挑重点字优先练</span>
         </span>
         <span class="entry-pill" data-mastered-summary>
           {{ masteredCount }} / {{ totalLearnableCount }} ›
         </span>
       </button>
+
+      <!-- 最近易错字学习小结 -->
+      <div v-if="trickyEntries.length > 0" class="tricky-card" data-tricky-card>
+        <div class="tricky-head">
+          <span class="tricky-title">🧭 最近容易卡壳的字</span>
+          <button
+            type="button"
+            class="mini-btn"
+            data-focus-tricky-btn
+            @click="onFocusTricky"
+          >
+            📌 设为今日重点
+          </button>
+        </div>
+        <div class="tricky-chips">
+          <span v-for="item in trickyEntries" :key="item.id" class="tricky-chip">
+            <strong>{{ item.char }}</strong>
+            <span>{{ item.word }}</span>
+          </span>
+        </div>
+        <p v-if="trickyNote" class="hint ok-msg">{{ trickyNote }}</p>
+      </div>
 
       <p class="label">拼音显示</p>
       <div class="two-col" role="radiogroup" aria-label="拼音显示开关" data-pinyin-toggle>
@@ -111,10 +213,35 @@ const emit = defineEmits<{
         </button>
       </div>
       <p class="hint">
-        {{ BANK_SCOPE_OPTIONS.find((o) => o.id === bankScope)?.note ?? '' }}；作用于之后新开的挖沙宝、钓字鱼局。
+        {{ BANK_SCOPE_OPTIONS.find((o) => o.id === bankScope)?.note ?? '' }}；作用于之后新开的挖沙宝、钓字鱼、逛超市与小画书。
       </p>
 
-      <p class="label">音效与朗读</p>
+      <p class="label">单局题量</p>
+      <div class="two-col" role="radiogroup" aria-label="单局题量" data-round-size-toggle>
+        <button
+          type="button"
+          class="chip"
+          :class="{ on: roundSize === 5 }"
+          :aria-pressed="roundSize === 5"
+          data-round-size="5"
+          @click="emit('roundSize', 5)"
+        >
+          5 题短局（2 分钟）
+        </button>
+        <button
+          type="button"
+          class="chip"
+          :class="{ on: roundSize === 10 }"
+          :aria-pressed="roundSize === 10"
+          data-round-size="10"
+          @click="emit('roundSize', 10)"
+        >
+          10 题标准局
+        </button>
+      </div>
+      <p class="hint">睡前或外出碎片时间推荐 5 题短局，完成后照常领贴纸。</p>
+
+      <p class="label">音效、朗读与离线语音</p>
       <div class="two-col" role="radiogroup" aria-label="音效开关" data-sound-toggle>
         <button
           type="button"
@@ -135,10 +262,55 @@ const emit = defineEmits<{
           静音
         </button>
       </div>
-      <button type="button" class="chip" data-test-audio @click="emit('testAudio')">
-        🔊 测试声音与朗读
-      </button>
+      <div class="two-col">
+        <button type="button" class="chip" data-test-audio @click="emit('testAudio')">
+          🔊 测试声音
+        </button>
+        <button
+          type="button"
+          class="chip"
+          :disabled="precacheBusy"
+          data-precache-audio
+          @click="onPrecacheAudio"
+        >
+          {{ precacheBusy ? '缓存中...' : '📥 离线存本册语音' }}
+        </button>
+      </div>
+      <p v-if="precacheStatus" class="hint ok-msg" data-precache-status>{{ precacheStatus }}</p>
       <p v-if="voiceLabel" class="hint">当前朗读语音：{{ voiceLabel }}（手机端如无声请检查侧边静音键）</p>
+
+      <p class="label">跨设备进度备份</p>
+      <div class="backup-box" data-backup-section>
+        <p class="hint">换手机/iPad 或清浏览器前，可复制备份码保存已学会字与贴纸册。</p>
+        <button type="button" class="chip" data-backup-export @click="onExportBackup">
+          📋 生成并复制备份码
+        </button>
+        <textarea
+          v-if="backupCode"
+          :value="backupCode"
+          readonly
+          rows="2"
+          class="backup-field"
+          aria-label="已生成的备份码"
+          data-backup-output
+        />
+        <div class="backup-import-row">
+          <input
+            v-model="restoreInput"
+            type="text"
+            class="backup-input"
+            placeholder="粘贴 YQR1:... 备份码"
+            aria-label="输入备份码"
+            data-backup-input
+          />
+          <button type="button" class="mini-btn" data-backup-import @click="onImportBackup">
+            📥 恢复
+          </button>
+        </div>
+        <p v-if="backupMsg" class="hint" :class="backupMsgOk ? 'ok-msg' : 'warn'" data-backup-msg>
+          {{ backupMsg }}
+        </p>
+      </div>
 
       <p class="label">当前版本 {{ buildVersion }}</p>
       <p v-if="pending.length === 0" class="locked">已是最新</p>
@@ -410,5 +582,111 @@ const emit = defineEmits<{
   border: 1.8px solid var(--line-paper);
   border-radius: 18px;
   background: rgba(252, 251, 246, 0.78);
+}
+
+.tricky-card,
+.backup-box {
+  display: grid;
+  gap: 8px;
+  padding: 11px 12px;
+  border: 1.8px solid var(--line-paper);
+  border-radius: 18px;
+  background: rgba(255, 254, 251, 0.88);
+}
+
+.tricky-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.tricky-title {
+  font-size: 0.9rem;
+  font-weight: 800;
+  color: var(--ink);
+}
+
+.tricky-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.tricky-chip {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 4px;
+  padding: 4px 9px;
+  border: 1.4px solid rgba(214, 91, 74, 0.35);
+  border-radius: 999px;
+  background: var(--vermilion-wash);
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: var(--vermilion-dark);
+}
+
+.tricky-chip strong {
+  font-family: var(--font-hanzi);
+  font-size: 0.98rem;
+}
+
+.mini-btn {
+  flex-shrink: 0;
+  min-height: 36px;
+  padding: 5px 12px;
+  border: 1.6px solid #1f6f64;
+  border-radius: 999px;
+  background: linear-gradient(180deg, #43a496 0%, #2b8679 100%);
+  color: #fffdf8;
+  font-size: 0.82rem;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+.mini-btn:active {
+  transform: scale(0.96);
+}
+
+.backup-field {
+  width: 100%;
+  padding: 8px 10px;
+  border: 1.5px solid #93c8be;
+  border-radius: 12px;
+  background: #f6fbf9;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.74rem;
+  color: var(--teal-dark);
+  resize: none;
+  word-break: break-all;
+}
+
+.backup-import-row {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.backup-input {
+  flex: 1;
+  min-width: 0;
+  min-height: 40px;
+  padding: 6px 11px;
+  border: 1.6px solid var(--line-paper);
+  border-radius: 14px;
+  background: #fffefb;
+  font-size: 0.84rem;
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.backup-input:focus {
+  outline: none;
+  border-color: var(--teal);
+}
+
+.ok-msg {
+  color: var(--teal-dark);
+  font-weight: 750;
 }
 </style>

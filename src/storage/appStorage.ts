@@ -22,6 +22,12 @@ export const STORAGE_KEY = 'ideaNbCn.v1'
 export const MAX_REVIEW_IDS = 12
 export const MAX_FOCUS_IDS = 12
 
+export type RoundSizeOption = 5 | 10
+
+export function isRoundSize(value: unknown): value is RoundSizeOption {
+  return value === 5 || value === 10
+}
+
 export type TraceSnapshot = {
   phase: 'play' | 'complete'
   questions: TraceQuestion[]
@@ -82,6 +88,7 @@ export type PersistedState = {
   showPinyin: boolean
   soundEnabled: boolean
   bankScope: BankScope
+  roundSize: RoundSizeOption
   activePlay: PlayKind
   stickerBag: StickerBag
   unlockedStickers: StickerId[]
@@ -103,6 +110,7 @@ export function defaultPersistedState(): PersistedState {
     showPinyin: true,
     soundEnabled: true,
     bankScope: 'tier1',
+    roundSize: 10,
     activePlay: 'trace',
     stickerBag: emptyStickerBag(),
     unlockedStickers: [],
@@ -343,6 +351,7 @@ export function loadState(storage: Pick<Storage, 'getItem'>): {
         showPinyin: typeof parsed.showPinyin === 'boolean' ? parsed.showPinyin : true,
         soundEnabled: typeof parsed.soundEnabled === 'boolean' ? parsed.soundEnabled : true,
         bankScope: isBankScope(parsed.bankScope) ? parsed.bankScope : 'tier1',
+        roundSize: isRoundSize(parsed.roundSize) ? parsed.roundSize : 10,
         activePlay: isPlayKind(parsed.activePlay) ? parsed.activePlay : 'trace',
         stickerBag,
         unlockedStickers,
