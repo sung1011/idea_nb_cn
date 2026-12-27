@@ -60,12 +60,15 @@ function pickShelfIds(
 export function buildMarketRound(options?: {
   scope?: BankScope
   reviewIds?: readonly string[]
+  /** 每局最多混入的复习词组数，默认 2 */
+  reviewCap?: number
   masteredIds?: readonly string[]
   focusIds?: readonly string[]
   count?: number
   rng?: () => number
 }): MarketQuestion[] {
   const rng = options?.rng ?? Math.random
+  const reviewCap = Math.max(0, Math.floor(options?.reviewCap ?? 2))
   const count = options?.count ?? ROUND_SIZE
   const masteredSet = new Set(options?.masteredIds ?? [])
   const focusSet = new Set((options?.focusIds ?? []).filter((id) => !masteredSet.has(id)))
@@ -96,7 +99,7 @@ export function buildMarketRound(options?: {
         (reviewSet.has(item.hanziIds[0]) || reviewSet.has(item.hanziIds[1])),
     ),
     rng,
-  ).slice(0, 2)
+  ).slice(0, reviewCap)
   for (const p of reviewPhrases) usedIds.add(p.id)
 
   const remaining = eligiblePhrases.filter((item) => !usedIds.has(item.id))

@@ -7,6 +7,7 @@ import { isValidPictoQuestion, type PictoQuestion } from '../logic/pictoProblem'
 import { isPlayKind, ROUND_SIZE, type PlayKind } from '../logic/playKind'
 import { DEFAULT_REST_MINUTES, isRestMinutes, type RestMinutes } from '../logic/restReminder'
 import { isValidSandQuestion, type SandQuestion } from '../logic/sandProblem'
+import { parseSrsMap, type SrsMap } from '../logic/spacedReview'
 import {
   emptyStickerBag,
   isStickerId,
@@ -99,6 +100,8 @@ export type PersistedState = {
   masteredIds: string[]
   focusIds: string[]
   correctStreaks: Record<string, number>
+  /** 遗忘曲线记忆卡（每个字的记牢等级与下次复习日） */
+  srs: SrsMap
   trace: TraceSnapshot | null
   picto: PictoSnapshot | null
   sand: SandSnapshot | null
@@ -122,6 +125,7 @@ export function defaultPersistedState(): PersistedState {
     masteredIds: [],
     focusIds: [],
     correctStreaks: {},
+    srs: {},
     trace: null,
     picto: null,
     sand: null,
@@ -364,6 +368,7 @@ export function loadState(storage: Pick<Storage, 'getItem'>): {
         masteredIds,
         focusIds,
         correctStreaks: parseCorrectStreaks(parsed.correctStreaks),
+        srs: parseSrsMap(parsed.srs, isLearnableId),
         trace,
         picto,
         sand,

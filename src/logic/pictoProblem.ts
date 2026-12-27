@@ -10,12 +10,15 @@ export type PictoQuestion = {
 
 export function buildPictoRound(options?: {
   reviewIds?: readonly string[]
+  /** 每局最多混入的复习字数（最近错字 + 遗忘曲线到期字），默认 2 */
+  reviewCap?: number
   masteredIds?: readonly string[]
   focusIds?: readonly string[]
   count?: number
   rng?: () => number
 }): PictoQuestion[] {
   const rng = options?.rng ?? Math.random
+  const reviewCap = Math.max(0, Math.floor(options?.reviewCap ?? 2))
   const count = options?.count ?? ROUND_SIZE
   const fullPool = pictoHanziPool()
   const masteredSet = new Set(options?.masteredIds ?? [])
@@ -34,7 +37,7 @@ export function buildPictoRound(options?: {
 
   const reviewTargets: HanziEntry[] = []
   for (const id of options?.reviewIds ?? []) {
-    if (reviewTargets.length >= 2) break
+    if (reviewTargets.length >= reviewCap) break
     if (!activeIdSet.has(id) || chosenIds.has(id)) continue
     const entry = getHanziById(id)
     if (entry) {

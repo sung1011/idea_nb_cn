@@ -1,4 +1,10 @@
-import { getTraceById, TRACE_BANK, type TracePoint, type TraceStroke } from '../data/traceBank'
+import {
+  getTraceById,
+  TRACE_BANK,
+  type TraceEntry,
+  type TracePoint,
+  type TraceStroke,
+} from '../data/traceBank'
 import { shuffleList } from './hanziSelection'
 import { ROUND_SIZE } from './playKind'
 
@@ -119,6 +125,10 @@ export function samplePolylinePoint(
 export function buildTraceRound(options?: {
   masteredIds?: readonly string[]
   focusIds?: readonly string[]
+  /** 最近错字 + 遗忘曲线到期字（按优先级排序） */
+  reviewIds?: readonly string[]
+  /** 每局最多混入的复习字数，默认 2 */
+  reviewCap?: number
   count?: number
   rng?: () => number
 }): TraceQuestion[] {
@@ -135,12 +145,24 @@ export function buildTraceRound(options?: {
     rng,
   ).slice(0, count)
   const focusPickedIds = new Set(focusPicked.map((entry) => entry.id))
+  // 温和混入遗忘曲线到期 / 最近答错的描红字
+  const reviewCap = Math.max(0, Math.floor(options?.reviewCap ?? 2))
+  const reviewPicked: TraceEntry[] = []
+  for (const id of options?.reviewIds ?? []) {
+    if (reviewPicked.length >= reviewCap || focusPicked.length + reviewPicked.length >= count) break
+    if (focusPickedIds.has(id)) continue
+    const entry = available.find((item) => item.id === id)
+    if (entry) {
+      reviewPicked.push(entry)
+      focusPickedIds.add(entry.id)
+    }
+  }
   const restPicked = shuffleList(
     available.filter((entry) => !focusPickedIds.has(entry.id)),
     rng,
-  ).slice(0, Math.max(0, count - focusPicked.length))
+  ).slice(0, Math.max(0, count - focusPicked.length - reviewPicked.length))
 
-  const picked = [...focusPicked, ...restPicked]
+  const picked = [...focusPicked, ...reviewPicked, ...restPicked]
   // 温和按笔画数从少到多递进，同笔画数内部保持随机顺序
   picked.sort((a, b) => a.strokes.length - b.strokes.length)
 

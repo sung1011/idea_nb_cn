@@ -24,6 +24,19 @@ import { ROUND_SIZE, type PlayKind } from '../logic/playKind'
 import { exportProgressCode, importProgressCode } from '../logic/progressBackup'
 import { DEFAULT_REST_MINUTES, type RestMinutes } from '../logic/restReminder'
 import { buildSandRound, type SandQuestion } from '../logic/sandProblem'
+import {
+  dayIndex,
+  describeNextReview,
+  dueReviewIds,
+  longTermIds,
+  mergeReviewQueue,
+  recordSrsCorrect,
+  recordSrsWrong,
+  reviewCapForRound,
+  srsStats,
+  type SrsMap,
+  type SrsStats,
+} from '../logic/spacedReview'
 import { createSoundPlayer, type SoundPlayer } from '../logic/soundEffects'
 import { createSpeechEngine, type SpeechEngine } from '../logic/speechEngine'
 import {
@@ -72,6 +85,8 @@ export type SessionDeps = {
   speech?: SpeechEngine
   schedule?: (fn: () => void, ms: number) => number
   cancelTimer?: (id: number) => void
+  /** 当前时间（毫秒），便于测试遗忘曲线跨天 */
+  now?: () => number
 }
 
 function defaultSchedule(fn: () => void, ms: number): number {
@@ -88,6 +103,8 @@ export function createAppSession(deps: SessionDeps = {}) {
   const rng = deps.rng ?? Math.random
   const schedule = deps.schedule ?? defaultSchedule
   const cancelTimer = deps.cancelTimer ?? defaultCancelTimer
+  const now = deps.now ?? Date.now
+  const today = () => dayIndex(now())
 
   const loaded = storage ? loadState(storage) : { state: defaultPersistedState(), message: '' }
 
@@ -105,6 +122,7 @@ export function createAppSession(deps: SessionDeps = {}) {
     masteredIds: loaded.state.masteredIds as string[],
     focusIds: loaded.state.focusIds as string[],
     correctStreaks: { ...loaded.state.correctStreaks } as Record<string, number>,
+    srs: { ...loaded.state.srs } as SrsMap,
     trace: loaded.state.trace as TraceSnapshot | null,
     picto: loaded.state.picto as PictoSnapshot | null,
     sand: loaded.state.sand as SandSnapshot | null,
@@ -167,9 +185,16 @@ export function createAppSession(deps: SessionDeps = {}) {
     refreshVoiceLabel()
   }
 
-  function bumpStreak(id: string) {
-    if (!isLearnableId(id)) return
+  /**
+   * 答对：累计连对次数并推进遗忘曲线记忆卡。
+   * 若本次是一次「到期复习成功」，返回给反馈气泡用的小尾巴文案。
+   */
+  function bumpStreak(id: string): string {
+    if (!isLearnableId(id)) return ''
     state.correctStreaks[id] = Math.min(99, (state.correctStreaks[id] ?? 0) + 1)
+    const result = recordSrsCorrect(state.srs, id, today())
+    state.srs = result.map
+    return result.reviewed ? ` · 🔁 复习成功，${describeNextReview(result.nextInDays)}` : ''
   }
 
   function resetStreak(id: string) {
@@ -177,6 +202,20 @@ export function createAppSession(deps: SessionDeps = {}) {
     if (state.correctStreaks[id]) {
       delete state.correctStreaks[id]
     }
+    state.srs = recordSrsWrong(state.srs, id, today())
+  }
+
+  /** 复习队列：最近答错优先，其次是今天到期的遗忘曲线字（已学会的字永不出现） */
+  function reviewQueue(): string[] {
+    const masteredSet = new Set(state.masteredIds)
+    return mergeReviewQueue(
+      state.reviewIds.filter((id) => !masteredSet.has(id)),
+      dueReviewIds(state.srs, today(), masteredSet),
+    )
+  }
+
+  function reviewCap(): number {
+    return reviewCapForRound(state.roundSize)
   }
 
   function cloneSimpleSnap<Q extends { targetId: string; optionIds: string[] }>(
@@ -219,6 +258,7 @@ export function createAppSession(deps: SessionDeps = {}) {
       masteredIds: state.masteredIds.slice(),
       focusIds: state.focusIds.slice(),
       correctStreaks: { ...state.correctStreaks },
+      srs: { ...state.srs },
       trace: state.trace
         ? {
             phase: state.trace.phase,
@@ -284,6 +324,8 @@ export function createAppSession(deps: SessionDeps = {}) {
       questions: buildTraceRound({
         masteredIds: ignoreMastered ? [] : state.masteredIds,
         focusIds: ignoreMastered ? [] : state.focusIds,
+        reviewIds: ignoreMastered ? [] : reviewQueue(),
+        reviewCap: reviewCap(),
         count: state.roundSize,
         rng,
       }),
@@ -297,7 +339,8 @@ export function createAppSession(deps: SessionDeps = {}) {
     return {
       phase: 'play',
       questions: buildPictoRound({
-        reviewIds: state.reviewIds,
+        reviewIds: reviewQueue(),
+        reviewCap: reviewCap(),
         masteredIds: ignoreMastered ? [] : state.masteredIds,
         focusIds: ignoreMastered ? [] : state.focusIds,
         count: state.roundSize,
@@ -314,7 +357,8 @@ export function createAppSession(deps: SessionDeps = {}) {
       phase: 'play',
       questions: buildSandRound({
         scope: state.bankScope,
-        reviewIds: state.reviewIds,
+        reviewIds: reviewQueue(),
+        reviewCap: reviewCap(),
         masteredIds: ignoreMastered ? [] : state.masteredIds,
         focusIds: ignoreMastered ? [] : state.focusIds,
         count: state.roundSize,
@@ -331,7 +375,8 @@ export function createAppSession(deps: SessionDeps = {}) {
       phase: 'play',
       questions: buildFishRound({
         scope: state.bankScope,
-        reviewIds: state.reviewIds,
+        reviewIds: reviewQueue(),
+        reviewCap: reviewCap(),
         masteredIds: ignoreMastered ? [] : state.masteredIds,
         focusIds: ignoreMastered ? [] : state.focusIds,
         count: state.roundSize,
@@ -348,7 +393,8 @@ export function createAppSession(deps: SessionDeps = {}) {
       phase: 'play',
       questions: buildMarketRound({
         scope: state.bankScope,
-        reviewIds: state.reviewIds,
+        reviewIds: reviewQueue(),
+        reviewCap: reviewCap(),
         masteredIds: ignoreMastered ? [] : state.masteredIds,
         focusIds: ignoreMastered ? [] : state.focusIds,
         count: state.roundSize,
@@ -366,7 +412,7 @@ export function createAppSession(deps: SessionDeps = {}) {
       phase: 'play',
       questions: buildStoryRound({
         scope: state.bankScope,
-        reviewIds: state.reviewIds,
+        reviewIds: reviewQueue().slice(0, reviewCap() + 2),
         masteredIds: ignoreMastered ? [] : state.masteredIds,
         focusIds: ignoreMastered ? [] : state.focusIds,
         count: state.roundSize,
@@ -585,11 +631,24 @@ export function createAppSession(deps: SessionDeps = {}) {
 
   const suggestedMasteredIds = computed<string[]>(() => {
     const masteredSet = new Set(state.masteredIds)
+    const longTermSet = new Set(longTermIds(state.srs, masteredSet))
     return ALL_LEARNABLE_CHARS.filter(
       (item) =>
         !masteredSet.has(item.id) &&
-        (state.correctStreaks[item.id] ?? 0) >= SUGGEST_MASTERED_STREAK,
+        ((state.correctStreaks[item.id] ?? 0) >= SUGGEST_MASTERED_STREAK || longTermSet.has(item.id)),
     ).map((item) => item.id)
+  })
+
+  /** 遗忘曲线概况（家长设置页展示） */
+  // 依赖 settingsOpen：App 跨夜常开时，每次打开设置都会按新的一天重新计算
+  const reviewStats = computed<SrsStats>(() => {
+    void state.settingsOpen
+    return srsStats(state.srs, today(), new Set(state.masteredIds))
+  })
+  /** 今天到期待复习的字（按最该复习的排序） */
+  const dueReviewList = computed<string[]>(() => {
+    void state.settingsOpen
+    return dueReviewIds(state.srs, today(), new Set(state.masteredIds))
   })
 
   // ===== Speech helpers =====
@@ -685,11 +744,11 @@ export function createAppSession(deps: SessionDeps = {}) {
       state.busy = true
       state.wrongAttemptsOnCurrent = 0
       state.reviewIds = clearMasteredHanzi(state.reviewIds, target.id)
-      bumpStreak(target.id)
+      const srsNote = bumpStreak(target.id)
       state.feedback = {
         mood: 'correct',
         pickedId: hanziId,
-        note: `${target.char} · ${target.word}`,
+        note: `${target.char} · ${target.word}${srsNote}`,
         wrongSlots: [],
       }
       speech.speak(`${winPrefix}${target.char}，${target.word}！`, {
@@ -797,12 +856,12 @@ export function createAppSession(deps: SessionDeps = {}) {
 
     snap.completedStrokes = entry.strokes.length
     state.wrongAttemptsOnCurrent = 0
-    bumpStreak(entry.id)
+    const srsNote = bumpStreak(entry.id)
     state.busy = true
     state.feedback = {
       mood: 'correct',
       pickedId: entry.id,
-      note: `写好啦！${entry.char} · ${entry.word}`,
+      note: `写好啦！${entry.char} · ${entry.word}${srsNote}`,
       wrongSlots: [],
     }
     speech.speak(`写好啦！${entry.char}，${entry.word}！`, {
@@ -887,11 +946,11 @@ export function createAppSession(deps: SessionDeps = {}) {
       state.busy = true
       state.wrongAttemptsOnCurrent = 0
       state.reviewIds = clearMasteredHanzi(state.reviewIds, target.id)
-      bumpStreak(target.id)
+      const srsNote = bumpStreak(target.id)
       state.feedback = {
         mood: 'correct',
         pickedId: hanziId,
-        note: `${target.char} · ${target.word}`,
+        note: `${target.char} · ${target.word}${srsNote}`,
         wrongSlots: [],
       }
       speech.speak(`对啦！${target.char}，${target.word}！`, {
@@ -1069,12 +1128,12 @@ export function createAppSession(deps: SessionDeps = {}) {
         clearMasteredHanzi(state.reviewIds, phrase.hanziIds[0]),
         phrase.hanziIds[1],
       )
-      bumpStreak(phrase.hanziIds[0])
-      bumpStreak(phrase.hanziIds[1])
+      const srsNoteA = bumpStreak(phrase.hanziIds[0])
+      const srsNoteB = bumpStreak(phrase.hanziIds[1])
       state.feedback = {
         mood: 'correct',
         pickedId: phrase.id,
-        note: phrase.spokenWin,
+        note: `${phrase.spokenWin}${srsNoteA || srsNoteB}`,
         wrongSlots: [],
       }
       speech.speak(phrase.spokenWin, {
@@ -1209,11 +1268,11 @@ export function createAppSession(deps: SessionDeps = {}) {
       state.busy = true
       state.wrongAttemptsOnCurrent = 0
       state.reviewIds = clearMasteredHanzi(state.reviewIds, target.id)
-      bumpStreak(target.id)
+      const srsNote = bumpStreak(target.id)
       state.feedback = {
         mood: 'correct',
         pickedId: hanziId,
-        note: `${sentence.spokenFull}！`,
+        note: `${sentence.spokenFull}！${srsNote}`,
         wrongSlots: [],
       }
       speech.speak(sentence.spokenFull, {
@@ -1604,6 +1663,7 @@ export function createAppSession(deps: SessionDeps = {}) {
       focusIds: state.focusIds,
       reviewIds: state.reviewIds,
       correctStreaks: state.correctStreaks,
+      srs: state.srs,
       unlockedStickers: state.unlockedStickers,
       stickerBag: state.stickerBag,
     })
@@ -1628,6 +1688,7 @@ export function createAppSession(deps: SessionDeps = {}) {
     state.focusIds = data.focusIds
     state.reviewIds = data.reviewIds
     state.correctStreaks = { ...data.correctStreaks }
+    state.srs = { ...data.srs }
     state.unlockedStickers = data.unlockedStickers
     state.stickerBag = data.stickerBag
     state.wrongAttemptsOnCurrent = 0
@@ -1679,6 +1740,7 @@ export function createAppSession(deps: SessionDeps = {}) {
     state.masteredIds = []
     state.focusIds = []
     state.correctStreaks = {}
+    state.srs = {}
     state.wrongAttemptsOnCurrent = 0
     state.trace = createTraceSnapshot()
     state.picto = null
@@ -1793,6 +1855,8 @@ export function createAppSession(deps: SessionDeps = {}) {
     currentStickerId,
     currentPlayAllMastered,
     suggestedMasteredIds,
+    reviewStats,
+    dueReviewList,
     unlockAudio,
     testAudio,
     speakCurrentPrompt,

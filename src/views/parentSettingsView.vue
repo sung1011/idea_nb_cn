@@ -2,10 +2,12 @@
 import { computed, ref } from 'vue'
 import versionRow from '../components/versionRow.vue'
 import { BANK_SCOPE_OPTIONS, getHanziById, type BankScope } from '../data/hanziBank'
+import { getLearnableCharById } from '../data/masteryCatalog'
 import type { VersionGroup } from '../logic/appVersion'
 import type { InstallKind } from '../logic/installPrompt'
 import { precacheScopeAudio } from '../logic/offlineAudioCache'
 import { REST_BREAK_SECONDS, REST_MINUTE_OPTIONS, restMinutesLabel, type RestMinutes } from '../logic/restReminder'
+import { reviewCapForRound, SRS_INTERVAL_DAYS, type SrsStats } from '../logic/spacedReview'
 import type { RoundSizeOption } from '../storage/appStorage'
 
 const props = defineProps<{
@@ -21,6 +23,8 @@ const props = defineProps<{
   totalLearnableCount: number
   suggestedCount: number
   reviewIds: readonly string[]
+  reviewStats?: SrsStats
+  dueReviewIds?: readonly string[]
   storageMessage: string
   resetConfirming: boolean
   buildVersion: string
@@ -58,6 +62,16 @@ const trickyEntries = computed(() =>
     .map((id) => getHanziById(id))
     .filter((entry): entry is NonNullable<typeof entry> => entry !== undefined),
 )
+
+const dueEntries = computed(() =>
+  (props.dueReviewIds ?? [])
+    .slice(0, 12)
+    .map((id) => getLearnableCharById(id))
+    .filter((entry): entry is NonNullable<typeof entry> => entry !== undefined),
+)
+const dueMore = computed(() => Math.max(0, (props.dueReviewIds?.length ?? 0) - dueEntries.value.length))
+const intervalText = SRS_INTERVAL_DAYS.slice(1).join('→')
+const roundReviewCap = computed(() => reviewCapForRound(props.roundSize))
 
 const trickyNote = ref('')
 const precacheBusy = ref(false)
@@ -145,7 +159,7 @@ function onImportBackup() {
             📌 已定 {{ focusCount }} 个今日重点字，游戏优先出题
           </span>
           <span v-else-if="suggestedCount > 0" class="entry-sub suggest">
-            ⭐ 有 {{ suggestedCount }} 个字连续答对 3 次，可标记毕业
+            ⭐ 有 {{ suggestedCount }} 个字连对 3 次或已长期记牢，可标记毕业
           </span>
           <span v-else class="entry-sub">支持搜字、按册批量毕业或挑重点字优先练</span>
         </span>
@@ -174,6 +188,31 @@ function onImportBackup() {
           </span>
         </div>
         <p v-if="trickyNote" class="hint ok-msg">{{ trickyNote }}</p>
+      </div>
+
+      <!-- 遗忘曲线复习计划 -->
+      <div class="srs-card" data-srs-card>
+        <div class="tricky-head">
+          <span class="tricky-title">🔁 遗忘曲线复习</span>
+          <span class="srs-due-pill" :class="{ zero: (reviewStats?.due ?? 0) === 0 }" data-srs-due>
+            今天待复习 {{ reviewStats?.due ?? 0 }} 字
+          </span>
+        </div>
+        <div class="srs-stats">
+          <span class="srs-stat"><strong data-srs-learning>{{ reviewStats?.learning ?? 0 }}</strong>记忆中</span>
+          <span class="srs-stat"><strong data-srs-longterm>{{ reviewStats?.longTerm ?? 0 }}</strong>长期记牢</span>
+          <span class="srs-stat"><strong>{{ reviewStats?.tomorrow ?? 0 }}</strong>明天到期</span>
+        </div>
+        <div v-if="dueEntries.length > 0" class="tricky-chips" data-srs-due-chips>
+          <span v-for="item in dueEntries" :key="item.id" class="srs-chip">
+            <strong>{{ item.char }}</strong>
+            <span>{{ item.word }}</span>
+          </span>
+          <span v-if="dueMore > 0" class="srs-chip more">+{{ dueMore }}</span>
+        </div>
+        <p class="hint">
+          答对的字按 {{ intervalText }} 天自动安排复习，每局最多 {{ roundReviewCap }} 道留给到期字，答错会回到当天重练；扛过 7 天间隔即「长期记牢」，会出现在毕业建议里。
+        </p>
       </div>
 
       <p class="label">拼音显示</p>
@@ -661,6 +700,78 @@ function onImportBackup() {
   font-size: 0.8rem;
   font-weight: 700;
   color: var(--vermilion-dark);
+}
+
+.srs-card {
+  display: grid;
+  gap: 8px;
+  margin-top: 8px;
+  padding: 11px 12px;
+  border: 1.8px solid var(--line-paper);
+  border-radius: 18px;
+  background: linear-gradient(180deg, rgba(255, 254, 251, 0.92) 0%, rgba(225, 243, 239, 0.7) 100%);
+}
+
+.srs-due-pill {
+  flex-shrink: 0;
+  padding: 4px 11px;
+  border-radius: 999px;
+  background: var(--teal);
+  font-size: 0.8rem;
+  font-weight: 800;
+  color: #fffdf8;
+}
+
+.srs-due-pill.zero {
+  background: var(--celadon-soft);
+  color: var(--teal-dark);
+}
+
+.srs-stats {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.srs-stat {
+  display: grid;
+  justify-items: center;
+  gap: 1px;
+  padding: 6px 4px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.75);
+  font-size: 0.74rem;
+  font-weight: 700;
+  color: var(--muted);
+}
+
+.srs-stat strong {
+  font-size: 1.15rem;
+  font-weight: 900;
+  color: var(--teal-dark);
+  font-variant-numeric: tabular-nums;
+}
+
+.srs-chip {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 4px;
+  padding: 4px 9px;
+  border: 1.4px solid rgba(47, 139, 126, 0.35);
+  border-radius: 999px;
+  background: var(--teal-wash);
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: var(--teal-dark);
+}
+
+.srs-chip strong {
+  font-family: var(--font-hanzi);
+  font-size: 0.98rem;
+}
+
+.srs-chip.more {
+  color: var(--muted);
 }
 
 .tricky-chip strong {

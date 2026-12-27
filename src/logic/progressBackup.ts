@@ -7,6 +7,7 @@ import {
   type StickerBag,
   type StickerId,
 } from './stickerPool'
+import { parseSrsMap, type SrsMap } from './spacedReview'
 import {
   isRoundSize,
   MAX_FOCUS_IDS,
@@ -27,6 +28,8 @@ export type ProgressBackupPayload = {
   focusIds: string[]
   reviewIds: string[]
   correctStreaks: Record<string, number>
+  /** 遗忘曲线记忆卡（v0.9.0 起；旧备份码无此字段时为空） */
+  srs: SrsMap
   unlockedStickers: StickerId[]
   stickerBag: StickerBag
 }
@@ -72,7 +75,7 @@ export function exportProgressCode(
     | 'correctStreaks'
     | 'unlockedStickers'
     | 'stickerBag'
-  >,
+  > & { srs?: SrsMap },
 ): string {
   const payload: ProgressBackupPayload = {
     v: 1,
@@ -84,6 +87,7 @@ export function exportProgressCode(
     focusIds: state.focusIds.slice(),
     reviewIds: state.reviewIds.slice(),
     correctStreaks: { ...state.correctStreaks },
+    srs: { ...(state.srs ?? {}) },
     unlockedStickers: state.unlockedStickers.slice(),
     stickerBag: {
       order: state.stickerBag.order.slice(),
@@ -178,6 +182,7 @@ export function importProgressCode(rawInput: string): BackupImportResult {
         focusIds,
         reviewIds,
         correctStreaks,
+        srs: parseSrsMap(parsed.srs, isLearnableId),
         unlockedStickers,
         stickerBag,
       },

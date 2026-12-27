@@ -210,7 +210,7 @@ function onGroupBatchToggle(ids: readonly string[], allMastered: boolean) {
       <p class="suggest-text">
         <span aria-hidden="true">⭐</span>
         <span>
-          连续答对 {{ SUGGEST_MASTERED_STREAK }} 次以上，建议毕业：
+          连续答对 {{ SUGGEST_MASTERED_STREAK }} 次以上或遗忘曲线长期记牢，建议毕业：
           <strong>{{ suggestedChars.join('、') }}</strong>
         </span>
       </p>
