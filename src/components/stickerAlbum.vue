@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import { LEARNABLE_GROUPS, type LearnableGroupId } from '../data/masteryCatalog'
+import { recentStampWindow, stampStreak } from '../logic/dailyQuest'
 import {
   STICKER_IDS,
   STICKER_META,
@@ -12,6 +13,8 @@ import {
 const props = defineProps<{
   unlocked: readonly StickerId[]
   masteredIds?: readonly string[]
+  stampDays?: readonly number[]
+  today?: number
   showPinyin: boolean
 }>()
 
@@ -46,6 +49,14 @@ const bookProgress = computed(() =>
       earned: total > 0 && mastered >= total,
     }
   }),
+)
+
+const stampWindow = computed(() =>
+  props.today !== undefined ? recentStampWindow(props.stampDays ?? [], props.today, 14) : [],
+)
+const stampTotal = computed(() => (props.stampDays ?? []).length)
+const stampStreakDays = computed(() =>
+  props.today !== undefined ? stampStreak(props.stampDays ?? [], props.today) : 0,
 )
 
 const earnedSealCount = computed(() => bookProgress.value.filter((b) => b.earned).length)
@@ -97,6 +108,25 @@ function onSlotClick(id: StickerId) {
             <span class="seal-name">{{ book.name }}</span>
             <span class="seal-frac">{{ book.mastered }}/{{ book.total }}</span>
           </div>
+        </div>
+      </div>
+
+      <!-- 每日小印章：完成今日小任务的打卡记录（最近 14 天） -->
+      <div v-if="stampWindow.length > 0" class="seals-strip" data-daily-stamps>
+        <div class="seals-head">
+          <span class="seals-title">📅 每日小印章</span>
+          <span class="seals-count">连续 {{ stampStreakDays }} 天 · 共 {{ stampTotal }} 枚</span>
+        </div>
+        <div class="stamp-grid">
+          <span
+            v-for="item in stampWindow"
+            :key="item.day"
+            class="stamp-cell"
+            :class="{ on: item.stamped, today: item.day === today }"
+            :data-stamp-day="item.stamped ? 'on' : 'off'"
+          >
+            {{ item.stamped ? '印' : '' }}
+          </span>
         </div>
       </div>
 
@@ -330,6 +360,34 @@ function onSlotClick(id: StickerId) {
 .seals-count {
   font-variant-numeric: tabular-nums;
   color: var(--vermilion-dark);
+}
+
+.stamp-grid {
+  display: grid;
+  grid-template-columns: repeat(14, minmax(0, 1fr));
+  gap: 3px;
+}
+
+.stamp-cell {
+  aspect-ratio: 1;
+  display: grid;
+  place-items: center;
+  border-radius: 6px;
+  border: 1.3px dashed #c5dbd3;
+  background: rgba(255, 255, 255, 0.7);
+  font-family: var(--font-hanzi);
+  font-size: 0.64rem;
+  font-weight: 800;
+  color: #fffdf8;
+}
+
+.stamp-cell.on {
+  border: 1.3px solid #9c3428;
+  background: linear-gradient(155deg, #e56a58 0%, #c84b3b 100%);
+}
+
+.stamp-cell.today {
+  box-shadow: 0 0 0 2px rgba(214, 91, 74, 0.35);
 }
 
 .seals-row {

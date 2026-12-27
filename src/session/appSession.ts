@@ -13,6 +13,15 @@ import {
 } from '../data/storySentences'
 import { getTraceById, TRACE_BANK, type TraceEntry } from '../data/traceBank'
 import { clearAcked } from '../logic/appVersion'
+import {
+  addStampDay,
+  advanceDailyQuest,
+  buildDailyQuest,
+  recommendedPlayForTask,
+  stampStreak,
+  type DailyQuest,
+  type DailyTaskKind,
+} from '../logic/dailyQuest'
 import { buildFishRound, type FishQuestion } from '../logic/fishProblem'
 import {
   buildMarketRound,
@@ -123,6 +132,9 @@ export function createAppSession(deps: SessionDeps = {}) {
     focusIds: loaded.state.focusIds as string[],
     correctStreaks: { ...loaded.state.correctStreaks } as Record<string, number>,
     srs: { ...loaded.state.srs } as SrsMap,
+    daily: loaded.state.daily as DailyQuest | null,
+    stampDays: loaded.state.stampDays.slice() as number[],
+    dailyCelebrate: false,
     trace: loaded.state.trace as TraceSnapshot | null,
     picto: loaded.state.picto as PictoSnapshot | null,
     sand: loaded.state.sand as SandSnapshot | null,
@@ -191,10 +203,73 @@ export function createAppSession(deps: SessionDeps = {}) {
    */
   function bumpStreak(id: string): string {
     if (!isLearnableId(id)) return ''
+    const day = today()
+    const before = state.srs[id]
+    const wasReview = state.reviewIds.includes(id) || Boolean(before && before.due <= day)
     state.correctStreaks[id] = Math.min(99, (state.correctStreaks[id] ?? 0) + 1)
-    const result = recordSrsCorrect(state.srs, id, today())
+    const result = recordSrsCorrect(state.srs, id, day)
     state.srs = result.map
+    recordDailyAnswer({ wasReview, isNew: !before, play: state.activePlay })
     return result.reviewed ? ` · 🔁 复习成功，${describeNextReview(result.nextInDays)}` : ''
+  }
+
+  // ===== 今日小任务 =====
+  let dailyCelebrateTimer = 0
+
+  function countNewAvailable(): number {
+    const masteredSet = new Set(state.masteredIds)
+    return ALL_LEARNABLE_CHARS.filter((item) => !masteredSet.has(item.id) && !state.srs[item.id]).length
+  }
+
+  function storyHasUnmastered(): boolean {
+    const masteredSet = new Set(state.masteredIds)
+    return STORY_SENTENCES.some((s) => s.tokens.some((t) => t.hanziId && !masteredSet.has(t.hanziId)))
+  }
+
+  /** 跨天（或首次）自动生成今天的小任务；返回是否新生成 */
+  function ensureDailyQuest(): boolean {
+    const day = today()
+    if (state.daily && state.daily.day === day) return false
+    state.daily = buildDailyQuest({
+      day,
+      reviewAvailable: reviewQueue().length,
+      newAvailable: countNewAvailable(),
+      storyAvailable: storyHasUnmastered(),
+    })
+    persist()
+    return true
+  }
+
+  function recordDailyAnswer(event: { wasReview: boolean; isNew: boolean; play: PlayKind }) {
+    ensureDailyQuest()
+    if (!state.daily) return
+    const result = advanceDailyQuest(state.daily, event)
+    if (!result.changed) return
+    state.daily = result.quest
+    if (result.justCompleted) {
+      state.stampDays = addStampDay(state.stampDays, result.quest.day)
+      // 等本题夸奖说完再盖章庆祝，避免语音互相打断
+      if (dailyCelebrateTimer) cancelTimer(dailyCelebrateTimer)
+      dailyCelebrateTimer = schedule(() => {
+        dailyCelebrateTimer = 0
+        state.dailyCelebrate = true
+        sound.play('complete')
+        speech.speak('今日小任务全部完成！盖上今天的小印章！', { audioKey: 'daily_done', rate: 0.94 })
+      }, 1700)
+    }
+  }
+
+  function dismissDailyCelebrate() {
+    unlockAudio()
+    sound.play('tap')
+    state.dailyCelebrate = false
+  }
+
+  function tapDailyTask(kind: DailyTaskKind) {
+    unlockAudio()
+    const target = recommendedPlayForTask(kind, state.activePlay)
+    if (target !== state.activePlay) switchPlay(target)
+    else sound.play('pop')
   }
 
   function resetStreak(id: string) {
@@ -259,6 +334,14 @@ export function createAppSession(deps: SessionDeps = {}) {
       focusIds: state.focusIds.slice(),
       correctStreaks: { ...state.correctStreaks },
       srs: { ...state.srs },
+      daily: state.daily
+        ? {
+            day: state.daily.day,
+            tasks: state.daily.tasks.map((t) => ({ kind: t.kind, need: t.need, done: t.done })),
+            stamped: state.daily.stamped,
+          }
+        : null,
+      stampDays: state.stampDays.slice(),
       trace: state.trace
         ? {
             phase: state.trace.phase,
@@ -566,6 +649,7 @@ export function createAppSession(deps: SessionDeps = {}) {
   }
 
   ensurePlaySnapshot(state.activePlay)
+  ensureDailyQuest()
 
   // ===== Computed getters for active questions =====
   const traceQuestion = computed<TraceQuestion | null>(() =>
@@ -646,6 +730,11 @@ export function createAppSession(deps: SessionDeps = {}) {
     return srsStats(state.srs, today(), new Set(state.masteredIds))
   })
   /** 今天到期待复习的字（按最该复习的排序） */
+  const dailyStreak = computed<number>(() => {
+    void state.daily
+    return stampStreak(state.stampDays, today())
+  })
+
   const dueReviewList = computed<string[]>(() => {
     void state.settingsOpen
     return dueReviewIds(state.srs, today(), new Set(state.masteredIds))
@@ -1664,6 +1753,7 @@ export function createAppSession(deps: SessionDeps = {}) {
       reviewIds: state.reviewIds,
       correctStreaks: state.correctStreaks,
       srs: state.srs,
+      stampDays: state.stampDays,
       unlockedStickers: state.unlockedStickers,
       stickerBag: state.stickerBag,
     })
@@ -1689,6 +1779,8 @@ export function createAppSession(deps: SessionDeps = {}) {
     state.reviewIds = data.reviewIds
     state.correctStreaks = { ...data.correctStreaks }
     state.srs = { ...data.srs }
+    state.stampDays = data.stampDays.slice()
+    state.daily = null
     state.unlockedStickers = data.unlockedStickers
     state.stickerBag = data.stickerBag
     state.wrongAttemptsOnCurrent = 0
@@ -1741,6 +1833,9 @@ export function createAppSession(deps: SessionDeps = {}) {
     state.focusIds = []
     state.correctStreaks = {}
     state.srs = {}
+    state.daily = null
+    state.stampDays = []
+    state.dailyCelebrate = false
     state.wrongAttemptsOnCurrent = 0
     state.trace = createTraceSnapshot()
     state.picto = null
@@ -1833,6 +1928,7 @@ export function createAppSession(deps: SessionDeps = {}) {
 
   function dispose() {
     clearPendingTimer()
+    if (dailyCelebrateTimer) cancelTimer(dailyCelebrateTimer)
     speech.cancel()
   }
 
@@ -1857,6 +1953,11 @@ export function createAppSession(deps: SessionDeps = {}) {
     suggestedMasteredIds,
     reviewStats,
     dueReviewList,
+    dailyStreak,
+    today,
+    ensureDailyQuest,
+    dismissDailyCelebrate,
+    tapDailyTask,
     unlockAudio,
     testAudio,
     speakCurrentPrompt,

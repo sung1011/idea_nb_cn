@@ -163,6 +163,7 @@ export const STATIC_AUDIO_KEY_LIST = [
   'cue_zou',
   'cue_zu',
   'cue_zuo',
+  'daily_done',
   'market_ai_xin',
   'market_bai_e',
   'market_bai_tu',

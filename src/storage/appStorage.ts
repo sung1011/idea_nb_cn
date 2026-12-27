@@ -4,6 +4,7 @@ import { getTraceById } from '../data/traceBank'
 import { isValidFishQuestion, type FishQuestion } from '../logic/fishProblem'
 import { isValidMarketQuestion, type MarketQuestion } from '../logic/marketProblem'
 import { isValidPictoQuestion, type PictoQuestion } from '../logic/pictoProblem'
+import { parseDailyQuest, parseStampDays, type DailyQuest } from '../logic/dailyQuest'
 import { isPlayKind, ROUND_SIZE, type PlayKind } from '../logic/playKind'
 import { DEFAULT_REST_MINUTES, isRestMinutes, type RestMinutes } from '../logic/restReminder'
 import { isValidSandQuestion, type SandQuestion } from '../logic/sandProblem'
@@ -102,6 +103,10 @@ export type PersistedState = {
   correctStreaks: Record<string, number>
   /** 遗忘曲线记忆卡（每个字的记牢等级与下次复习日） */
   srs: SrsMap
+  /** 今日小任务（按本地日期生成） */
+  daily: DailyQuest | null
+  /** 完成今日小任务、盖过印章的日期序号 */
+  stampDays: number[]
   trace: TraceSnapshot | null
   picto: PictoSnapshot | null
   sand: SandSnapshot | null
@@ -126,6 +131,8 @@ export function defaultPersistedState(): PersistedState {
     focusIds: [],
     correctStreaks: {},
     srs: {},
+    daily: null,
+    stampDays: [],
     trace: null,
     picto: null,
     sand: null,
@@ -369,6 +376,8 @@ export function loadState(storage: Pick<Storage, 'getItem'>): {
         focusIds,
         correctStreaks: parseCorrectStreaks(parsed.correctStreaks),
         srs: parseSrsMap(parsed.srs, isLearnableId),
+        daily: parseDailyQuest(parsed.daily),
+        stampDays: parseStampDays(parsed.stampDays),
         trace,
         picto,
         sand,

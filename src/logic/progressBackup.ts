@@ -7,6 +7,7 @@ import {
   type StickerBag,
   type StickerId,
 } from './stickerPool'
+import { parseStampDays } from './dailyQuest'
 import { parseSrsMap, type SrsMap } from './spacedReview'
 import {
   isRoundSize,
@@ -30,6 +31,8 @@ export type ProgressBackupPayload = {
   correctStreaks: Record<string, number>
   /** 遗忘曲线记忆卡（v0.9.0 起；旧备份码无此字段时为空） */
   srs: SrsMap
+  /** 每日小印章打卡日（v0.10.0 起） */
+  stampDays: number[]
   unlockedStickers: StickerId[]
   stickerBag: StickerBag
 }
@@ -75,7 +78,7 @@ export function exportProgressCode(
     | 'correctStreaks'
     | 'unlockedStickers'
     | 'stickerBag'
-  > & { srs?: SrsMap },
+  > & { srs?: SrsMap; stampDays?: readonly number[] },
 ): string {
   const payload: ProgressBackupPayload = {
     v: 1,
@@ -88,6 +91,7 @@ export function exportProgressCode(
     reviewIds: state.reviewIds.slice(),
     correctStreaks: { ...state.correctStreaks },
     srs: { ...(state.srs ?? {}) },
+    stampDays: (state.stampDays ?? []).slice(),
     unlockedStickers: state.unlockedStickers.slice(),
     stickerBag: {
       order: state.stickerBag.order.slice(),
@@ -183,6 +187,7 @@ export function importProgressCode(rawInput: string): BackupImportResult {
         reviewIds,
         correctStreaks,
         srs: parseSrsMap(parsed.srs, isLearnableId),
+        stampDays: parseStampDays(parsed.stampDays),
         unlockedStickers,
         stickerBag,
       },

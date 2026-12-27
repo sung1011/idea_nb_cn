@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { onMounted, onUnmounted, ref } from 'vue'
 import allMasteredCard from './components/allMasteredCard.vue'
+import dailyQuestBar from './components/dailyQuestBar.vue'
+import dailyStampCard from './components/dailyStampCard.vue'
 import playSwitch from './components/playSwitch.vue'
 import restBreak from './components/restBreak.vue'
 import roundComplete from './components/roundComplete.vue'
@@ -115,7 +117,15 @@ function onBackdropClick(event: MouseEvent) {
   }
 }
 
+// 跨午夜常开时，定时检查并生成新一天的小任务
+let dailyTimer = 0
+function onVisibilityForDaily() {
+  if (document.visibilityState === 'visible') session.ensureDailyQuest()
+}
+
 onMounted(() => {
+  dailyTimer = window.setInterval(() => session.ensureDailyQuest(), 60_000)
+  document.addEventListener('visibilitychange', onVisibilityForDaily)
   window.addEventListener('keydown', onKeydown)
   window.addEventListener('pointerdown', onFirstGesture, { passive: true })
   window.addEventListener('touchstart', onFirstGesture, { passive: true })
@@ -123,6 +133,8 @@ onMounted(() => {
 
 onUnmounted(() => {
   clearHoldTimers()
+  if (dailyTimer) window.clearInterval(dailyTimer)
+  document.removeEventListener('visibilitychange', onVisibilityForDaily)
   window.removeEventListener('keydown', onKeydown)
   window.removeEventListener('pointerdown', onFirstGesture)
   window.removeEventListener('touchstart', onFirstGesture)
@@ -253,6 +265,14 @@ onUnmounted(() => {
         class="play-dock"
         :value="session.state.activePlay"
         @change="session.switchPlay"
+      />
+
+      <!-- 今日小任务：3 个小目标从正常游戏中自动累计，集齐盖当日小印章 -->
+      <daily-quest-bar
+        v-if="!session.state.settingsOpen && !session.state.masteredViewOpen && session.state.daily"
+        :quest="session.state.daily"
+        :streak="session.dailyStreak.value"
+        @tap="session.tapDailyTask"
       />
 
       <mastered-words-view
@@ -470,9 +490,19 @@ onUnmounted(() => {
       v-if="session.state.albumOpen"
       :unlocked="session.state.unlockedStickers"
       :mastered-ids="session.state.masteredIds"
+      :stamp-days="session.state.stampDays"
+      :today="session.today()"
       :show-pinyin="session.state.showPinyin"
       @close="session.closeAlbum"
       @speak="session.speakSticker"
+    />
+
+    <daily-stamp-card
+      v-if="session.state.dailyCelebrate && session.state.daily && !session.state.resting"
+      :day="session.state.daily.day"
+      :streak="session.dailyStreak.value"
+      :stamp-days="session.state.stampDays"
+      @close="session.dismissDailyCelebrate"
     />
 
     <rest-break
