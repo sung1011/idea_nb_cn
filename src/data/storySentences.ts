@@ -1,3 +1,5 @@
+import { STORY_SENTENCES_EXTRA } from './storySentencesExtra'
+
 export type StoryToken = {
   char: string
   pinyin: string
@@ -17,7 +19,7 @@ export type StorySentence = {
   spokenFull: string
 }
 
-export const STORY_SENTENCES: readonly StorySentence[] = [
+const STORY_SENTENCES_BASE: readonly StorySentence[] = [
   // ===== 动物小故事 =====
   {
     id: 'cat_fish',
@@ -529,6 +531,11 @@ export const STORY_SENTENCES: readonly StorySentence[] = [
     defaultBlankIndex: 2,
     spokenFull: '我爱读画书',
   },
+]
+
+export const STORY_SENTENCES: readonly StorySentence[] = [
+  ...STORY_SENTENCES_BASE,
+  ...STORY_SENTENCES_EXTRA,
 ]
 
 const BY_ID = new Map<string, StorySentence>(STORY_SENTENCES.map((s) => [s.id, s]))

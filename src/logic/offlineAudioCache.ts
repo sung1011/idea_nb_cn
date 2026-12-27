@@ -1,5 +1,6 @@
 import { hanziForScope, type BankScope } from '../data/hanziBank'
 import { STATIC_AUDIO_KEYS } from '../data/staticAudioKeys'
+import { STORY_SENTENCES } from '../data/storySentences'
 import { TRACE_BANK } from '../data/traceBank'
 
 export const AUDIO_CACHE_NAME = 'ideaNbCn-audio-v1'
@@ -28,7 +29,7 @@ export function registerAppServiceWorker(baseUrl?: string): void {
 }
 
 /**
- * 收集当前分册所需的全部离线 MP3 路径（单字提示/夸奖/纠错、象形故事与数字描红）。
+ * 收集当前分册所需的全部离线 MP3 路径（单字提示/夸奖/纠错、象形故事、数字描红与分册小画书整句）。
  */
 export function audioUrlsForScope(scope: BankScope, baseUrl?: string): string[] {
   const root = normalizedBase(baseUrl)
@@ -38,11 +39,19 @@ export function audioUrlsForScope(scope: BankScope, baseUrl?: string): string[] 
   }
 
   addIfStatic('test_welcome')
-  for (const h of hanziForScope(scope)) {
+  const scopeEntries = hanziForScope(scope)
+  const scopeIds = new Set(scopeEntries.map((h) => h.id))
+  for (const h of scopeEntries) {
     addIfStatic(`cue_${h.id}`)
     addIfStatic(`win_${h.id}`)
     addIfStatic(`wrong_${h.id}`)
     addIfStatic(`picto_${h.id}`)
+  }
+  for (const s of STORY_SENTENCES) {
+    const targetId = s.tokens[s.defaultBlankIndex]?.hanziId
+    if (targetId && scopeIds.has(targetId)) {
+      addIfStatic(`story_${s.id}`)
+    }
   }
   for (const t of TRACE_BANK) {
     addIfStatic(`cue_${t.id}`)

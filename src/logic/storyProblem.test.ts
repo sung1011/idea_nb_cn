@@ -1,6 +1,9 @@
+import { existsSync } from 'node:fs'
+import { resolve } from 'node:path'
 import { createApp, nextTick } from 'vue'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { getHanziById, HANZI_BANK } from '../data/hanziBank'
+import { STATIC_AUDIO_KEYS } from '../data/staticAudioKeys'
 import { getStorySentenceById, STORY_SENTENCES } from '../data/storySentences'
 import storyView from '../views/storyView.vue'
 import { buildStoryRound, isValidStoryQuestion } from './storyProblem'
@@ -14,14 +17,18 @@ function seededRng(seed = 73): () => number {
 }
 
 describe('storySentences bank integrity', () => {
-  it('contains 36 unique 5-char picture-book sentences with valid HANZI_BANK links', () => {
-    expect(STORY_SENTENCES).toHaveLength(36)
+  it('contains 72 unique 5-char picture-book sentences with valid HANZI_BANK links and offline MP3s', () => {
+    expect(STORY_SENTENCES).toHaveLength(72)
 
     const ids = new Set<string>()
+    const coveredHanzi = new Set<string>()
+    const defaultTierCounts = new Map<number, number>()
+
     for (const sentence of STORY_SENTENCES) {
       expect(ids.has(sentence.id)).toBe(false)
       ids.add(sentence.id)
       expect(getStorySentenceById(sentence.id)).toBe(sentence)
+      expect(sentence.tokens).toHaveLength(5)
 
       // 双场景插图均有效
       expect(getHanziById(sentence.artIds[0])).toBeDefined()
@@ -34,7 +41,17 @@ describe('storySentences bank integrity', () => {
       const defaultToken = sentence.tokens[sentence.defaultBlankIndex]
       expect(defaultToken).toBeDefined()
       expect(defaultToken?.hanziId).toBeDefined()
-      expect(getHanziById(defaultToken!.hanziId!)).toBeDefined()
+      const defaultEntry = getHanziById(defaultToken!.hanziId!)
+      expect(defaultEntry).toBeDefined()
+      defaultTierCounts.set(defaultEntry!.tier, (defaultTierCounts.get(defaultEntry!.tier) ?? 0) + 1)
+
+      // 每句都配齐离线女声 MP3 与静态音频索引
+      const audioKey = `story_${sentence.id}`
+      expect(STATIC_AUDIO_KEYS.has(audioKey), `missing static key ${audioKey}`).toBe(true)
+      expect(
+        existsSync(resolve(process.cwd(), `public/audio/${audioKey}.mp3`)),
+        `missing audio file for ${audioKey}`,
+      ).toBe(true)
 
       // 所有带 hanziId 的字都与 HANZI_BANK 中的字完全匹配
       for (const token of sentence.tokens) {
@@ -42,8 +59,17 @@ describe('storySentences bank integrity', () => {
           const entry = getHanziById(token.hanziId)
           expect(entry).toBeDefined()
           expect(entry!.char).toBe(token.char)
+          coveredHanzi.add(token.hanziId)
         }
       }
+    }
+
+    // 第 1–3 册全部 60 字 100% 在小画书句库出现，且 1–6 册每册均有不少于 4 句默认挖空
+    for (const entry of HANZI_BANK.filter((h) => h.tier <= 3)) {
+      expect(coveredHanzi.has(entry.id), `tier ${entry.tier} char ${entry.char} (${entry.id}) uncovered`).toBe(true)
+    }
+    for (let tier = 1; tier <= 6; tier += 1) {
+      expect(defaultTierCounts.get(tier) ?? 0).toBeGreaterThanOrEqual(4)
     }
   })
 })

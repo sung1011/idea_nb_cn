@@ -76,7 +76,7 @@ describe('offlineAudioCache precaching', () => {
   })
 })
 
-describe('scope alignment in Market (60 phrases) and Story (36 sentences)', () => {
+describe('scope alignment in Market (60 phrases) and Story (72 sentences)', () => {
   it('prefers tier1-tier2 phrases in market when bankScope is tier2', () => {
     const round = buildMarketRound({ scope: 'tier2', count: 5, rng: () => 0.3 })
     expect(round).toHaveLength(5)
