@@ -24,6 +24,22 @@ export const STICKER_IDS = [
   'icecream',
   'car',
   'sailboat',
+  // 国风绘本扩展系列（15 枚，共 40 枚）
+  'lotus',
+  'bamboo',
+  'lantern',
+  'koi',
+  'crane',
+  'deer',
+  'plum',
+  'fan',
+  'kite',
+  'umbrella',
+  'cloud',
+  'mountain',
+  'peach',
+  'teacup',
+  'brush',
 ] as const
 
 export type StickerId = (typeof STICKER_IDS)[number]
@@ -64,6 +80,21 @@ export const STICKER_META: Record<StickerId, StickerMeta> = {
   icecream: { id: 'icecream', name: '冰淇淋', char: '冰', pinyin: 'bīng', wordPinyin: 'bīng qí lín' },
   car: { id: 'car', name: '小汽车', char: '车', pinyin: 'chē', wordPinyin: 'xiǎo qì chē' },
   sailboat: { id: 'sailboat', name: '小帆船', char: '船', pinyin: 'chuán', wordPinyin: 'xiǎo fān chuán' },
+  lotus: { id: 'lotus', name: '粉荷花', char: '荷', pinyin: 'hé', wordPinyin: 'fěn hé huā' },
+  bamboo: { id: 'bamboo', name: '青竹子', char: '竹', pinyin: 'zhú', wordPinyin: 'qīng zhú zi' },
+  lantern: { id: 'lantern', name: '红灯笼', char: '灯', pinyin: 'dēng', wordPinyin: 'hóng dēng long' },
+  koi: { id: 'koi', name: '锦鲤鱼', char: '鲤', pinyin: 'lǐ', wordPinyin: 'jǐn lǐ yú' },
+  crane: { id: 'crane', name: '丹顶鹤', char: '鹤', pinyin: 'hè', wordPinyin: 'dān dǐng hè' },
+  deer: { id: 'deer', name: '梅花鹿', char: '鹿', pinyin: 'lù', wordPinyin: 'méi huā lù' },
+  plum: { id: 'plum', name: '红梅花', char: '梅', pinyin: 'méi', wordPinyin: 'hóng méi huā' },
+  fan: { id: 'fan', name: '小团扇', char: '扇', pinyin: 'shàn', wordPinyin: 'xiǎo tuán shàn' },
+  kite: { id: 'kite', name: '小风筝', char: '风', pinyin: 'fēng', wordPinyin: 'xiǎo fēng zheng' },
+  umbrella: { id: 'umbrella', name: '油纸伞', char: '伞', pinyin: 'sǎn', wordPinyin: 'yóu zhǐ sǎn' },
+  cloud: { id: 'cloud', name: '祥云朵', char: '云', pinyin: 'yún', wordPinyin: 'xiáng yún duǒ' },
+  mountain: { id: 'mountain', name: '青绿山', char: '山', pinyin: 'shān', wordPinyin: 'qīng lǜ shān' },
+  peach: { id: 'peach', name: '大寿桃', char: '桃', pinyin: 'táo', wordPinyin: 'dà shòu táo' },
+  teacup: { id: 'teacup', name: '青瓷杯', char: '杯', pinyin: 'bēi', wordPinyin: 'qīng cí bēi' },
+  brush: { id: 'brush', name: '小毛笔', char: '笔', pinyin: 'bǐ', wordPinyin: 'xiǎo máo bǐ' },
 }
 
 export type StickerBag = {
@@ -92,8 +123,8 @@ function unitRng(rng: () => number): number {
   return raw >= 0 && raw < 1 ? raw : 0
 }
 
-export function shuffleStickerIds(rng: () => number): StickerId[] {
-  const out = STICKER_IDS.slice()
+function shuffleList<T>(items: readonly T[], rng: () => number): T[] {
+  const out = items.slice()
   for (let i = out.length - 1; i > 0; i -= 1) {
     const j = Math.floor(unitRng(rng) * (i + 1))
     const current = out[i]!
@@ -101,6 +132,10 @@ export function shuffleStickerIds(rng: () => number): StickerId[] {
     out[j] = current
   }
   return out
+}
+
+export function shuffleStickerIds(rng: () => number): StickerId[] {
+  return shuffleList(STICKER_IDS, rng)
 }
 
 export function isValidBagOrder(value: unknown): value is StickerId[] {
@@ -115,11 +150,26 @@ export function isValidBagOrder(value: unknown): value is StickerId[] {
 
 export function parseStickerBag(order: unknown, next: unknown): StickerBag {
   if (order == null && next == null) return emptyStickerBag()
-  if (!isValidBagOrder(order)) return emptyStickerBag()
-  if (typeof next !== 'number' || !Number.isInteger(next) || next < 0 || next > STICKER_POOL_SIZE) {
+  if (!Array.isArray(order) || order.length === 0 || order.length > STICKER_POOL_SIZE) {
     return emptyStickerBag()
   }
-  return { order: order.slice(), next }
+  const seen = new Set<StickerId>()
+  const parsedOrder: StickerId[] = []
+  for (const item of order) {
+    if (!isStickerId(item) || seen.has(item)) return emptyStickerBag()
+    seen.add(item)
+    parsedOrder.push(item)
+  }
+  if (typeof next !== 'number' || !Number.isInteger(next) || next < 0 || next > parsedOrder.length) {
+    return emptyStickerBag()
+  }
+  // 兼容旧版 25 枚贴纸袋：保留已抽取进度，把新增贴纸顺延到袋尾不重复抽
+  if (parsedOrder.length < STICKER_POOL_SIZE) {
+    for (const id of STICKER_IDS) {
+      if (!seen.has(id)) parsedOrder.push(id)
+    }
+  }
+  return { order: parsedOrder, next }
 }
 
 export function parseUnlockedStickers(raw: unknown): StickerId[] {
@@ -154,10 +204,20 @@ export function resolveUnlockedStickers(options: {
   return STICKER_IDS.filter((id) => seen.has(id))
 }
 
-export function dealSticker(bag: StickerBag, rng: () => number): { id: StickerId; bag: StickerBag } {
+export function dealSticker(
+  bag: StickerBag,
+  rng: () => number,
+  unlocked?: readonly StickerId[],
+): { id: StickerId; bag: StickerBag } {
   const live = isValidBagOrder(bag.order) && bag.next >= 0 && bag.next <= STICKER_POOL_SIZE
   if (!live || bag.next >= STICKER_POOL_SIZE) {
-    const order = shuffleStickerIds(rng)
+    const unlockedSet = new Set(unlocked ?? [])
+    const unowned = STICKER_IDS.filter((id) => !unlockedSet.has(id))
+    const owned = STICKER_IDS.filter((id) => unlockedSet.has(id))
+    const order =
+      unowned.length > 0 && owned.length > 0
+        ? [...shuffleList(unowned, rng), ...shuffleList(owned, rng)]
+        : shuffleStickerIds(rng)
     return { id: order[0]!, bag: { order, next: 1 } }
   }
   return { id: bag.order[bag.next]!, bag: { order: bag.order.slice(), next: bag.next + 1 } }

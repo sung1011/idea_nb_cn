@@ -285,8 +285,9 @@ function onSlotClick(id: StickerId) {
 }
 
 .slot {
+  width: 100%;
+  min-width: 0;
   aspect-ratio: 1;
-  min-height: 56px;
   padding: 3px;
   display: flex;
   flex-direction: column;
@@ -317,14 +318,15 @@ function onSlotClick(id: StickerId) {
 }
 
 .thumb {
-  width: 34px;
-  height: 34px;
+  width: min(34px, 66%);
+  height: min(34px, 66%);
+  object-fit: contain;
   display: block;
 }
 
 .slot-char {
   font-family: var(--font-hanzi);
-  font-size: 0.86rem;
+  font-size: 0.82rem;
   font-weight: 800;
   line-height: 1;
   color: var(--ink);

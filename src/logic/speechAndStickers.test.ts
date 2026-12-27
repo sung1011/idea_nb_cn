@@ -11,6 +11,8 @@ import {
 import {
   dealSticker,
   emptyStickerBag,
+  parseStickerBag,
+  resolveUnlockedStickers,
   STICKER_IDS,
   STICKER_META,
   STICKER_POOL_SIZE,
@@ -167,7 +169,10 @@ describe('speechEngine', () => {
 })
 
 describe('stickerPool', () => {
-  it('deals all 25 stickers without duplicates before reshuffling and matches files on disk', () => {
+  it('deals all 40 stickers without duplicates before reshuffling and ships SVGs + offline MP3s on disk', async () => {
+    const { STATIC_AUDIO_KEYS } = await import('./speechEngine')
+    expect(STICKER_POOL_SIZE).toBe(40)
+
     let bag = emptyStickerBag()
     const dealt: string[] = []
     for (let i = 0; i < STICKER_POOL_SIZE; i += 1) {
@@ -183,8 +188,36 @@ describe('stickerPool', () => {
     for (const id of STICKER_IDS) {
       expect(STICKER_META[id].char.length).toBe(1)
       expect(STICKER_META[id].pinyin.length).toBeGreaterThan(0)
-      const filePath = resolve(process.cwd(), `public/stickers/sticker-${id}.svg`)
-      expect(existsSync(filePath)).toBe(true)
+      const svgPath = resolve(process.cwd(), `public/stickers/sticker-${id}.svg`)
+      expect(existsSync(svgPath), `missing SVG: ${svgPath}`).toBe(true)
+      expect(STATIC_AUDIO_KEYS.has(`sticker_${id}`), `missing key sticker_${id}`).toBe(true)
+      expect(STATIC_AUDIO_KEYS.has(`sticker_award_${id}`), `missing key sticker_award_${id}`).toBe(true)
+      expect(existsSync(resolve(process.cwd(), `public/audio/sticker_${id}.mp3`))).toBe(true)
+      expect(existsSync(resolve(process.cwd(), `public/audio/sticker_award_${id}.mp3`))).toBe(true)
     }
+  })
+
+  it('upgrades legacy 25-sticker bags cleanly and prioritizes unowned stickers on reshuffle', () => {
+    const legacy25 = STICKER_IDS.slice(0, 25)
+    const upgraded = parseStickerBag(legacy25, 10)
+    expect(upgraded.order).toHaveLength(40)
+    expect(upgraded.next).toBe(10)
+    expect(upgraded.order.slice(0, 10)).toEqual(legacy25.slice(0, 10))
+
+    // 即使旧存档缺少 unlockedStickers，也能从旧袋进度完整恢复已收集贴纸
+    const recovered = resolveUnlockedStickers({ saved: [], bag: upgraded })
+    expect(recovered).toHaveLength(10)
+    for (const id of legacy25.slice(0, 10)) expect(recovered).toContain(id)
+
+    // 已收齐旧版 25 枚贴纸后重洗袋子：接下来 15 次必全部优先发出新增的 15 枚国风贴纸
+    let bag = emptyStickerBag()
+    const new15Set = new Set(STICKER_IDS.slice(25))
+    const pickedNew: string[] = []
+    for (let i = 0; i < 15; i += 1) {
+      const dealt = dealSticker(bag, () => 0.42, legacy25)
+      pickedNew.push(dealt.id)
+      bag = dealt.bag
+    }
+    expect(new Set(pickedNew)).toEqual(new15Set)
   })
 })

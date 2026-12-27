@@ -830,7 +830,7 @@ export function createAppSession(deps: SessionDeps = {}) {
   }
 
   function awardSticker(): StickerId {
-    const dealt = dealSticker(state.stickerBag, rng)
+    const dealt = dealSticker(state.stickerBag, rng, state.unlockedStickers)
     state.stickerBag = dealt.bag
     if (!state.unlockedStickers.includes(dealt.id)) {
       state.unlockedStickers = [...state.unlockedStickers, dealt.id]
