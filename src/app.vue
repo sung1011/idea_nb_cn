@@ -2,11 +2,13 @@
 import { onMounted, onUnmounted, ref } from 'vue'
 import allMasteredCard from './components/allMasteredCard.vue'
 import playSwitch from './components/playSwitch.vue'
+import restBreak from './components/restBreak.vue'
 import roundComplete from './components/roundComplete.vue'
 import stickerAlbum from './components/stickerAlbum.vue'
 import updatePopover from './components/updatePopover.vue'
 import { useAppVersions } from './composables/useAppVersions'
 import { useInstallPrompt } from './composables/useInstallPrompt'
+import { useRestReminder } from './composables/useRestReminder'
 import { ALL_LEARNABLE_CHARS } from './data/masteryCatalog'
 import { STICKER_POOL_SIZE } from './logic/stickerPool'
 import { createAppSession, type AppSession } from './session/appSession'
@@ -28,6 +30,8 @@ const props = defineProps<{
 const session = props.session ?? createAppSession()
 const versions = useAppVersions()
 const install = useInstallPrompt()
+// 护眼休息提醒：累计观看满设定时长后弹出 20 秒远眺休息
+const restReminder = useRestReminder(session)
 
 const totalLearnableCount = ALL_LEARNABLE_CHARS.length
 
@@ -275,6 +279,8 @@ onUnmounted(() => {
         :voice-label="session.state.voiceLabel"
         :bank-scope="session.state.bankScope"
         :round-size="session.state.roundSize"
+        :rest-minutes="session.state.restMinutes"
+        :played-minutes="Math.floor(restReminder.playedSeconds.value / 60)"
         :mastered-count="session.state.masteredIds.length"
         :focus-count="session.state.focusIds.length"
         :total-learnable-count="totalLearnableCount"
@@ -298,6 +304,7 @@ onUnmounted(() => {
         @test-audio="session.testAudio"
         @scope="session.setBankScope"
         @round-size="session.setRoundSize"
+        @rest-minutes="session.setRestMinutes"
         @open-mastered="session.openMasteredView('settings')"
         @focus-tricky="session.focusTrickyWords"
         @reset-ask="session.askReset"
@@ -464,6 +471,13 @@ onUnmounted(() => {
       :show-pinyin="session.state.showPinyin"
       @close="session.closeAlbum"
       @speak="session.speakSticker"
+    />
+
+    <rest-break
+      v-if="session.state.resting"
+      :played-minutes="session.state.restMinutes"
+      @done="restReminder.completeBreak(true)"
+      @skip="restReminder.completeBreak(false)"
     />
   </div>
 </template>

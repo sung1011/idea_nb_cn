@@ -22,6 +22,7 @@ import {
 import { buildPictoRound, type PictoQuestion } from '../logic/pictoProblem'
 import { ROUND_SIZE, type PlayKind } from '../logic/playKind'
 import { exportProgressCode, importProgressCode } from '../logic/progressBackup'
+import { DEFAULT_REST_MINUTES, type RestMinutes } from '../logic/restReminder'
 import { buildSandRound, type SandQuestion } from '../logic/sandProblem'
 import { createSoundPlayer, type SoundPlayer } from '../logic/soundEffects'
 import { createSpeechEngine, type SpeechEngine } from '../logic/speechEngine'
@@ -95,6 +96,8 @@ export function createAppSession(deps: SessionDeps = {}) {
     soundEnabled: loaded.state.soundEnabled,
     bankScope: loaded.state.bankScope,
     roundSize: loaded.state.roundSize as RoundSizeOption,
+    restMinutes: loaded.state.restMinutes as RestMinutes,
+    resting: false,
     activePlay: loaded.state.activePlay,
     stickerBag: loaded.state.stickerBag as StickerBag,
     unlockedStickers: loaded.state.unlockedStickers as StickerId[],
@@ -208,6 +211,7 @@ export function createAppSession(deps: SessionDeps = {}) {
       soundEnabled: state.soundEnabled,
       bankScope: state.bankScope,
       roundSize: state.roundSize,
+      restMinutes: state.restMinutes,
       activePlay: state.activePlay,
       stickerBag: { order: state.stickerBag.order.slice(), next: state.stickerBag.next },
       unlockedStickers: state.unlockedStickers.slice(),
@@ -590,7 +594,7 @@ export function createAppSession(deps: SessionDeps = {}) {
 
   // ===== Speech helpers =====
   function speakCurrentPrompt(force = false) {
-    if (state.settingsOpen || state.masteredViewOpen || state.albumOpen) return
+    if (state.settingsOpen || state.masteredViewOpen || state.albumOpen || state.resting) return
     if (currentPlayAllMastered.value) return
     if (force) unlockAudio()
     let spoke = false
@@ -1519,6 +1523,42 @@ export function createAppSession(deps: SessionDeps = {}) {
     persist()
   }
 
+  function setRestMinutes(minutes: RestMinutes) {
+    unlockAudio()
+    if (state.restMinutes === minutes) return
+    sound.play('tap')
+    state.restMinutes = minutes
+    persist()
+  }
+
+  /** 护眼休息开始：停下当前反馈与朗读，温柔提醒孩子看看远处 */
+  function startRestBreak() {
+    if (state.resting) return
+    clearPendingTimer()
+    clearFeedback()
+    speech.cancel()
+    state.albumOpen = false
+    state.resting = true
+    sound.play('complete')
+    speech.speak('小眼睛累啦，我们休息一下，看看窗外远远的地方吧！', {
+      audioKey: 'rest_start',
+      rate: 0.92,
+    })
+  }
+
+  /** 休息结束（倒计时走完或家长长按跳过） */
+  function finishRestBreak(spoken = true) {
+    if (!state.resting) return
+    unlockAudio()
+    state.resting = false
+    sound.play('correct')
+    if (spoken) {
+      speech.speak('休息好啦，小眼睛亮晶晶，继续玩吧！', { audioKey: 'rest_done', rate: 0.94 })
+    } else {
+      speech.cancel()
+    }
+  }
+
   function setMasteredBatch(ids: readonly string[], mastered: boolean) {
     if (mastered) {
       markMasteredBatch(ids)
@@ -1630,6 +1670,8 @@ export function createAppSession(deps: SessionDeps = {}) {
     state.soundEnabled = true
     state.bankScope = 'tier1'
     state.roundSize = 10
+    state.restMinutes = DEFAULT_REST_MINUTES
+    state.resting = false
     state.activePlay = 'trace'
     state.stickerBag = emptyStickerBag()
     state.unlockedStickers = []
@@ -1655,6 +1697,7 @@ export function createAppSession(deps: SessionDeps = {}) {
 
   function handleKeydown(event: KeyboardEvent) {
     unlockAudio()
+    if (state.resting) return
     if (state.masteredViewOpen) {
       if (event.key === 'Escape') closeMasteredView()
       return
@@ -1792,6 +1835,9 @@ export function createAppSession(deps: SessionDeps = {}) {
     setSoundEnabled,
     setBankScope,
     setRoundSize,
+    setRestMinutes,
+    startRestBreak,
+    finishRestBreak,
     exportBackupCode,
     importBackupCode,
     askReset,

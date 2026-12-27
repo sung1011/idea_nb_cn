@@ -307,6 +307,8 @@ export const STATIC_AUDIO_KEY_LIST = [
   'picto_yu_rain',
   'picto_yue',
   'picto_yun',
+  'rest_done',
+  'rest_start',
   'sticker_award_bear',
   'sticker_award_butterfly',
   'sticker_award_car',

@@ -5,6 +5,7 @@ import { BANK_SCOPE_OPTIONS, getHanziById, type BankScope } from '../data/hanziB
 import type { VersionGroup } from '../logic/appVersion'
 import type { InstallKind } from '../logic/installPrompt'
 import { precacheScopeAudio } from '../logic/offlineAudioCache'
+import { REST_BREAK_SECONDS, REST_MINUTE_OPTIONS, restMinutesLabel, type RestMinutes } from '../logic/restReminder'
 import type { RoundSizeOption } from '../storage/appStorage'
 
 const props = defineProps<{
@@ -13,6 +14,8 @@ const props = defineProps<{
   voiceLabel?: string
   bankScope: BankScope
   roundSize: RoundSizeOption
+  restMinutes?: RestMinutes
+  playedMinutes?: number
   masteredCount: number
   focusCount: number
   totalLearnableCount: number
@@ -39,6 +42,7 @@ const emit = defineEmits<{
   testAudio: []
   scope: [scope: BankScope]
   roundSize: [size: RoundSizeOption]
+  restMinutes: [minutes: RestMinutes]
   openMastered: []
   focusTricky: [ids: readonly string[]]
   resetAsk: []
@@ -240,6 +244,28 @@ function onImportBackup() {
         </button>
       </div>
       <p class="hint">睡前或外出碎片时间推荐 5 题短局，完成后照常领贴纸。</p>
+
+      <p class="label">护眼休息提醒</p>
+      <div class="four-col" role="radiogroup" aria-label="护眼休息提醒" data-rest-toggle>
+        <button
+          v-for="minutes in REST_MINUTE_OPTIONS"
+          :key="minutes"
+          type="button"
+          class="chip"
+          :class="{ on: (restMinutes ?? 15) === minutes }"
+          :aria-pressed="(restMinutes ?? 15) === minutes"
+          :data-rest-option="minutes"
+          @click="emit('restMinutes', minutes)"
+        >
+          {{ restMinutesLabel(minutes) }}
+        </button>
+      </div>
+      <p class="hint" data-rest-hint>
+        <template v-if="(restMinutes ?? 15) > 0">
+          累计玩满 {{ restMinutes ?? 15 }} 分钟，自动弹出 {{ REST_BREAK_SECONDS }} 秒「看远方」休息（20-20-20 护眼法），离开 5 分钟以上自动重新计时。本次已玩约 {{ playedMinutes ?? 0 }} 分钟。
+        </template>
+        <template v-else>已关闭护眼提醒，建议学龄前孩子单次屏幕时间不超过 15–20 分钟。</template>
+      </p>
 
       <p class="label">音效、朗读与离线语音</p>
       <div class="two-col" role="radiogroup" aria-label="音效开关" data-sound-toggle>
@@ -515,6 +541,17 @@ function onImportBackup() {
 .three-col .chip {
   font-size: 0.88rem;
   padding: 8px 6px 9px;
+}
+
+.four-col {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 7px;
+}
+
+.four-col .chip {
+  font-size: 0.84rem;
+  padding: 8px 4px 9px;
 }
 
 .locked {

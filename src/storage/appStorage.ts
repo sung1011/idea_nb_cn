@@ -5,6 +5,7 @@ import { isValidFishQuestion, type FishQuestion } from '../logic/fishProblem'
 import { isValidMarketQuestion, type MarketQuestion } from '../logic/marketProblem'
 import { isValidPictoQuestion, type PictoQuestion } from '../logic/pictoProblem'
 import { isPlayKind, ROUND_SIZE, type PlayKind } from '../logic/playKind'
+import { DEFAULT_REST_MINUTES, isRestMinutes, type RestMinutes } from '../logic/restReminder'
 import { isValidSandQuestion, type SandQuestion } from '../logic/sandProblem'
 import {
   emptyStickerBag,
@@ -89,6 +90,8 @@ export type PersistedState = {
   soundEnabled: boolean
   bankScope: BankScope
   roundSize: RoundSizeOption
+  /** 护眼休息提醒分钟数，0 表示关闭 */
+  restMinutes: RestMinutes
   activePlay: PlayKind
   stickerBag: StickerBag
   unlockedStickers: StickerId[]
@@ -111,6 +114,7 @@ export function defaultPersistedState(): PersistedState {
     soundEnabled: true,
     bankScope: 'tier1',
     roundSize: 10,
+    restMinutes: DEFAULT_REST_MINUTES,
     activePlay: 'trace',
     stickerBag: emptyStickerBag(),
     unlockedStickers: [],
@@ -352,6 +356,7 @@ export function loadState(storage: Pick<Storage, 'getItem'>): {
         soundEnabled: typeof parsed.soundEnabled === 'boolean' ? parsed.soundEnabled : true,
         bankScope: isBankScope(parsed.bankScope) ? parsed.bankScope : 'tier1',
         roundSize: isRoundSize(parsed.roundSize) ? parsed.roundSize : 10,
+        restMinutes: isRestMinutes(parsed.restMinutes) ? parsed.restMinutes : DEFAULT_REST_MINUTES,
         activePlay: isPlayKind(parsed.activePlay) ? parsed.activePlay : 'trace',
         stickerBag,
         unlockedStickers,
