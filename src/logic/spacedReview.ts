@@ -56,7 +56,8 @@ export function recordSrsCorrect(map: SrsMap, id: string, today: number): SrsCor
 
 export function recordSrsWrong(map: SrsMap, id: string, today: number): SrsMap {
   const card = map[id]
-  if (card && card.box === 0 && card.due <= today) return map
+  if (!card) return map
+  if (card.box === 0 && card.due <= today) return map
   return { ...map, [id]: { box: 0, due: today } }
 }
 

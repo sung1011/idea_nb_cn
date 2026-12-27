@@ -9,6 +9,7 @@ import {
 } from './stickerPool'
 import { parseStampDays } from './dailyQuest'
 import { parseSrsMap, type SrsMap } from './spacedReview'
+import { cloneActivityLog, parseActivityLog, type ActivityLog } from './weeklyReport'
 import {
   isRoundSize,
   MAX_FOCUS_IDS,
@@ -33,6 +34,8 @@ export type ProgressBackupPayload = {
   srs: SrsMap
   /** 每日小印章打卡日（v0.10.0 起） */
   stampDays: number[]
+  /** 近 35 天学习记录（v0.11.0 起，旧备份码无此字段时为空） */
+  activityLog: ActivityLog
   unlockedStickers: StickerId[]
   stickerBag: StickerBag
 }
@@ -78,7 +81,7 @@ export function exportProgressCode(
     | 'correctStreaks'
     | 'unlockedStickers'
     | 'stickerBag'
-  > & { srs?: SrsMap; stampDays?: readonly number[] },
+  > & { srs?: SrsMap; stampDays?: readonly number[]; activityLog?: ActivityLog },
 ): string {
   const payload: ProgressBackupPayload = {
     v: 1,
@@ -92,6 +95,7 @@ export function exportProgressCode(
     correctStreaks: { ...state.correctStreaks },
     srs: { ...(state.srs ?? {}) },
     stampDays: (state.stampDays ?? []).slice(),
+    activityLog: cloneActivityLog(state.activityLog ?? {}),
     unlockedStickers: state.unlockedStickers.slice(),
     stickerBag: {
       order: state.stickerBag.order.slice(),
@@ -188,6 +192,7 @@ export function importProgressCode(rawInput: string): BackupImportResult {
         correctStreaks,
         srs: parseSrsMap(parsed.srs, isLearnableId),
         stampDays: parseStampDays(parsed.stampDays),
+        activityLog: parseActivityLog(parsed.activityLog, isLearnableId),
         unlockedStickers,
         stickerBag,
       },

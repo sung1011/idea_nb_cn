@@ -20,6 +20,7 @@ import {
 } from '../logic/stickerPool'
 import { isValidStoryQuestion, type StoryQuestion } from '../logic/storyProblem'
 import { isValidTraceQuestion, type TraceQuestion } from '../logic/traceProblem'
+import { parseActivityLog, type ActivityLog } from '../logic/weeklyReport'
 
 export const STORAGE_KEY = 'ideaNbCn.v1'
 export const MAX_REVIEW_IDS = 12
@@ -107,6 +108,8 @@ export type PersistedState = {
   daily: DailyQuest | null
   /** 完成今日小任务、盖过印章的日期序号 */
   stampDays: number[]
+  /** 近 35 天每日学习记录（用于家长周报） */
+  activityLog: ActivityLog
   trace: TraceSnapshot | null
   picto: PictoSnapshot | null
   sand: SandSnapshot | null
@@ -133,6 +136,7 @@ export function defaultPersistedState(): PersistedState {
     srs: {},
     daily: null,
     stampDays: [],
+    activityLog: {},
     trace: null,
     picto: null,
     sand: null,
@@ -378,6 +382,7 @@ export function loadState(storage: Pick<Storage, 'getItem'>): {
         srs: parseSrsMap(parsed.srs, isLearnableId),
         daily: parseDailyQuest(parsed.daily),
         stampDays: parseStampDays(parsed.stampDays),
+        activityLog: parseActivityLog(parsed.activityLog, isLearnableId),
         trace,
         picto,
         sand,

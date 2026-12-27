@@ -8,6 +8,7 @@ import type { InstallKind } from '../logic/installPrompt'
 import { precacheScopeAudio } from '../logic/offlineAudioCache'
 import { REST_BREAK_SECONDS, REST_MINUTE_OPTIONS, restMinutesLabel, type RestMinutes } from '../logic/restReminder'
 import { reviewCapForRound, SRS_INTERVAL_DAYS, type SrsStats } from '../logic/spacedReview'
+import { formatWeeklyReportText, type WeeklyReportSummary } from '../logic/weeklyReport'
 import type { RoundSizeOption } from '../storage/appStorage'
 
 const props = defineProps<{
@@ -25,6 +26,7 @@ const props = defineProps<{
   reviewIds: readonly string[]
   reviewStats?: SrsStats
   dueReviewIds?: readonly string[]
+  weeklyReport?: WeeklyReportSummary
   storageMessage: string
   resetConfirming: boolean
   buildVersion: string
@@ -74,6 +76,9 @@ const intervalText = SRS_INTERVAL_DAYS.slice(1).join('→')
 const roundReviewCap = computed(() => reviewCapForRound(props.roundSize))
 
 const trickyNote = ref('')
+const weeklyText = ref('')
+const weeklyMsg = ref('')
+const weeklyFocusNote = ref('')
 const precacheBusy = ref(false)
 const precacheStatus = ref('')
 
@@ -87,6 +92,32 @@ function onFocusTricky() {
   if (ids.length === 0) return
   emit('focusTricky', ids)
   trickyNote.value = `已把 ${trickyEntries.value.map((e) => e.char).join('、')} 加入今日重点！`
+}
+
+function onFocusWeeklyWrong() {
+  const items = props.weeklyReport?.topWrong ?? []
+  if (items.length === 0) return
+  emit(
+    'focusTricky',
+    items.map((item) => item.id),
+  )
+  weeklyFocusNote.value = `已把 ${items.map((item) => item.char).join('、')} 设为今日重点！`
+}
+
+async function onCopyWeeklyReport() {
+  if (!props.weeklyReport) return
+  const text = formatWeeklyReportText(props.weeklyReport)
+  weeklyText.value = text
+  try {
+    if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
+      await navigator.clipboard.writeText(text)
+      weeklyMsg.value = '✅ 已复制本周文字简报，可直接粘贴到微信或备忘录。'
+      return
+    }
+  } catch {
+    // fallback below
+  }
+  weeklyMsg.value = '✅ 简报已生成，长按下方文本框全选复制即可分享。'
 }
 
 async function onPrecacheAudio() {
@@ -167,6 +198,86 @@ function onImportBackup() {
           {{ masteredCount }} / {{ totalLearnableCount }} ›
         </span>
       </button>
+
+      <!-- 家长周报（近 7 天学习小结） -->
+      <div v-if="weeklyReport" class="weekly-card" data-weekly-report>
+        <div class="tricky-head">
+          <span class="tricky-title">📊 本周学习周报</span>
+          <span class="weekly-range-pill" data-weekly-range>{{ weeklyReport.rangeLabel }}</span>
+        </div>
+
+        <div class="srs-stats">
+          <span class="srs-stat weekly-stat">
+            <strong data-weekly-new>{{ weeklyReport.newCount }}</strong>
+            新认字
+          </span>
+          <span class="srs-stat weekly-stat">
+            <strong data-weekly-reviews>{{ weeklyReport.reviewCount }}</strong>
+            复习次数
+          </span>
+          <span class="srs-stat weekly-stat">
+            <strong data-weekly-streak>{{ weeklyReport.streakDays }} 天</strong>
+            连续打卡
+          </span>
+        </div>
+
+        <div class="weekly-days" aria-label="近 7 天打卡与学习记录">
+          <div
+            v-for="dot in weeklyReport.dailyDots"
+            :key="dot.day"
+            class="weekly-day"
+            :class="{ stamped: dot.stamped, active: !dot.stamped && dot.active }"
+          >
+            <span class="weekly-mark" aria-hidden="true">
+              {{ dot.stamped ? '印' : dot.active ? '✓' : '·' }}
+            </span>
+            <span class="weekly-day-label">{{ dot.label }}</span>
+          </div>
+        </div>
+
+        <p v-if="weeklyReport.newChars.length > 0" class="weekly-new-line" data-weekly-new-chars>
+          ✨ 本周新认：{{ weeklyReport.newChars.slice(0, 10).join('、')
+          }}<template v-if="weeklyReport.newChars.length > 10"> 等 {{ weeklyReport.newCount }} 字</template>
+        </p>
+
+        <div class="weekly-wrong-block" data-weekly-wrong>
+          <div class="tricky-head">
+            <span class="weekly-sub-title">🧭 最易错字 Top5</span>
+            <button
+              v-if="weeklyReport.topWrong.length > 0"
+              type="button"
+              class="mini-btn"
+              data-weekly-focus-btn
+              @click="onFocusWeeklyWrong"
+            >
+              📌 设为重点
+            </button>
+          </div>
+          <div v-if="weeklyReport.topWrong.length > 0" class="tricky-chips">
+            <span v-for="item in weeklyReport.topWrong" :key="item.id" class="tricky-chip">
+              <strong>{{ item.char }}</strong>
+              <span>{{ item.word }}</span>
+              <small class="wrong-count">×{{ item.count }}</small>
+            </span>
+          </div>
+          <p v-else class="hint">近 7 天暂无易错字，表现很棒！</p>
+          <p v-if="weeklyFocusNote" class="hint ok-msg">{{ weeklyFocusNote }}</p>
+        </div>
+
+        <button type="button" class="chip weekly-copy-btn" data-weekly-copy @click="onCopyWeeklyReport">
+          📋 一键复制本周文字简报
+        </button>
+        <p v-if="weeklyMsg" class="hint ok-msg" data-weekly-msg>{{ weeklyMsg }}</p>
+        <textarea
+          v-if="weeklyText"
+          :value="weeklyText"
+          readonly
+          rows="5"
+          class="backup-field weekly-preview"
+          aria-label="本周学习文字简报"
+          data-weekly-output
+        />
+      </div>
 
       <!-- 最近易错字学习小结 -->
       <div v-if="trickyEntries.length > 0" class="tricky-card" data-tricky-card>
@@ -836,5 +947,131 @@ function onImportBackup() {
 .ok-msg {
   color: var(--teal-dark);
   font-weight: 750;
+}
+
+.weekly-card {
+  display: grid;
+  gap: 9px;
+  padding: 12px;
+  border: 1.8px solid rgba(196, 154, 72, 0.42);
+  border-radius: 18px;
+  background: linear-gradient(180deg, rgba(255, 253, 246, 0.96) 0%, rgba(251, 243, 224, 0.72) 100%);
+}
+
+.weekly-range-pill {
+  flex-shrink: 0;
+  padding: 3px 10px;
+  border-radius: 999px;
+  border: 1.2px solid rgba(182, 134, 46, 0.35);
+  background: rgba(255, 252, 242, 0.9);
+  font-size: 0.76rem;
+  font-weight: 800;
+  color: var(--gold-dark);
+  font-variant-numeric: tabular-nums;
+}
+
+.weekly-stat strong {
+  color: var(--ink);
+}
+
+.weekly-days {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 4px;
+}
+
+.weekly-day {
+  display: grid;
+  justify-items: center;
+  gap: 3px;
+  padding: 5px 2px;
+  border-radius: 11px;
+  border: 1.2px dashed rgba(114, 136, 131, 0.28);
+  background: rgba(255, 255, 255, 0.58);
+}
+
+.weekly-day.active {
+  border-style: solid;
+  border-color: rgba(47, 139, 126, 0.38);
+  background: rgba(226, 244, 240, 0.75);
+}
+
+.weekly-day.stamped {
+  border-style: solid;
+  border-color: rgba(214, 91, 74, 0.45);
+  background: var(--vermilion-wash);
+}
+
+.weekly-mark {
+  width: 22px;
+  height: 22px;
+  display: grid;
+  place-items: center;
+  border-radius: 6px;
+  font-size: 0.72rem;
+  font-weight: 800;
+  color: var(--muted);
+}
+
+.weekly-day.active .weekly-mark {
+  color: var(--teal-dark);
+}
+
+.weekly-day.stamped .weekly-mark {
+  background: linear-gradient(155deg, #e56a58 0%, #c84b3b 100%);
+  color: #fffdf8;
+  font-family: var(--font-hanzi);
+  font-size: 0.76rem;
+}
+
+.weekly-day-label {
+  font-size: 0.62rem;
+  font-weight: 750;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.weekly-new-line {
+  margin: 0;
+  font-size: 0.82rem;
+  font-weight: 750;
+  color: var(--ink);
+  line-height: 1.4;
+}
+
+.weekly-wrong-block {
+  display: grid;
+  gap: 6px;
+  padding-top: 6px;
+  border-top: 1.2px dashed rgba(182, 134, 46, 0.28);
+}
+
+.weekly-sub-title {
+  font-size: 0.84rem;
+  font-weight: 800;
+  color: var(--ink);
+}
+
+.wrong-count {
+  font-size: 0.72rem;
+  font-weight: 900;
+  color: var(--vermilion-dark);
+  font-variant-numeric: tabular-nums;
+}
+
+.weekly-copy-btn {
+  width: 100%;
+  border-color: rgba(47, 139, 126, 0.55);
+  background: linear-gradient(180deg, #fffefb 0%, #e7f4f1 100%);
+  color: var(--teal-dark);
+}
+
+.weekly-preview {
+  font-family: inherit;
+  font-size: 0.78rem;
+  line-height: 1.48;
+  word-break: break-word;
+  white-space: pre-wrap;
 }
 </style>

@@ -308,6 +308,7 @@ onUnmounted(() => {
         :review-ids="session.state.reviewIds"
         :review-stats="session.reviewStats.value"
         :due-review-ids="session.dueReviewList.value"
+        :weekly-report="session.weeklyReport.value"
         :storage-message="session.state.storageMessage"
         :reset-confirming="session.state.resetConfirming"
         :build-version="versions.buildVersion"

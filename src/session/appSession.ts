@@ -3,6 +3,7 @@ import { getHanziById, hanziForScope, pictoHanziPool, type BankScope, type Hanzi
 import { getMarketPhraseById, MARKET_PHRASES, type MarketPhrase } from '../data/marketPhrases'
 import {
   ALL_LEARNABLE_CHARS,
+  getLearnableCharById,
   isLearnableId,
   SUGGEST_MASTERED_STREAK,
 } from '../data/masteryCatalog'
@@ -52,11 +53,20 @@ import {
   dealSticker,
   emptyStickerBag,
   STICKER_META,
+  STICKER_POOL_SIZE,
   type StickerBag,
   type StickerId,
 } from '../logic/stickerPool'
 import { buildStoryRound, type StoryQuestion } from '../logic/storyProblem'
 import { buildTraceRound, type TraceQuestion } from '../logic/traceProblem'
+import {
+  buildWeeklyReport,
+  cloneActivityLog,
+  recordActivityCorrect,
+  recordActivityWrong,
+  type ActivityLog,
+  type WeeklyReportSummary,
+} from '../logic/weeklyReport'
 import {
   clearAppStorage,
   clearMasteredHanzi,
@@ -134,6 +144,7 @@ export function createAppSession(deps: SessionDeps = {}) {
     srs: { ...loaded.state.srs } as SrsMap,
     daily: loaded.state.daily as DailyQuest | null,
     stampDays: loaded.state.stampDays.slice() as number[],
+    activityLog: cloneActivityLog(loaded.state.activityLog) as ActivityLog,
     dailyCelebrate: false,
     trace: loaded.state.trace as TraceSnapshot | null,
     picto: loaded.state.picto as PictoSnapshot | null,
@@ -209,6 +220,12 @@ export function createAppSession(deps: SessionDeps = {}) {
     state.correctStreaks[id] = Math.min(99, (state.correctStreaks[id] ?? 0) + 1)
     const result = recordSrsCorrect(state.srs, id, day)
     state.srs = result.map
+    state.activityLog = recordActivityCorrect(state.activityLog, {
+      day,
+      id,
+      isNew: !before,
+      wasReview,
+    })
     recordDailyAnswer({ wasReview, isNew: !before, play: state.activePlay })
     return result.reviewed ? ` · 🔁 复习成功，${describeNextReview(result.nextInDays)}` : ''
   }
@@ -274,10 +291,12 @@ export function createAppSession(deps: SessionDeps = {}) {
 
   function resetStreak(id: string) {
     if (!isLearnableId(id)) return
+    const day = today()
     if (state.correctStreaks[id]) {
       delete state.correctStreaks[id]
     }
-    state.srs = recordSrsWrong(state.srs, id, today())
+    state.srs = recordSrsWrong(state.srs, id, day)
+    state.activityLog = recordActivityWrong(state.activityLog, { day, id })
   }
 
   /** 复习队列：最近答错优先，其次是今天到期的遗忘曲线字（已学会的字永不出现） */
@@ -342,6 +361,7 @@ export function createAppSession(deps: SessionDeps = {}) {
           }
         : null,
       stampDays: state.stampDays.slice(),
+      activityLog: cloneActivityLog(state.activityLog),
       trace: state.trace
         ? {
             phase: state.trace.phase,
@@ -738,6 +758,21 @@ export function createAppSession(deps: SessionDeps = {}) {
   const dueReviewList = computed<string[]>(() => {
     void state.settingsOpen
     return dueReviewIds(state.srs, today(), new Set(state.masteredIds))
+  })
+
+  /** 家长周报（近 7 天学习小结，每次打开设置页实时按今天刷新） */
+  const weeklyReport = computed<WeeklyReportSummary>(() => {
+    void state.settingsOpen
+    return buildWeeklyReport({
+      log: state.activityLog,
+      today: today(),
+      stampDays: state.stampDays,
+      masteredCount: state.masteredIds.length,
+      totalLearnableCount: ALL_LEARNABLE_CHARS.length,
+      unlockedStickersCount: state.unlockedStickers.length,
+      totalStickersCount: STICKER_POOL_SIZE,
+      resolveChar: getLearnableCharById,
+    })
   })
 
   // ===== Speech helpers =====
@@ -1754,6 +1789,7 @@ export function createAppSession(deps: SessionDeps = {}) {
       correctStreaks: state.correctStreaks,
       srs: state.srs,
       stampDays: state.stampDays,
+      activityLog: state.activityLog,
       unlockedStickers: state.unlockedStickers,
       stickerBag: state.stickerBag,
     })
@@ -1780,6 +1816,7 @@ export function createAppSession(deps: SessionDeps = {}) {
     state.correctStreaks = { ...data.correctStreaks }
     state.srs = { ...data.srs }
     state.stampDays = data.stampDays.slice()
+    state.activityLog = cloneActivityLog(data.activityLog)
     state.daily = null
     state.unlockedStickers = data.unlockedStickers
     state.stickerBag = data.stickerBag
@@ -1835,6 +1872,7 @@ export function createAppSession(deps: SessionDeps = {}) {
     state.srs = {}
     state.daily = null
     state.stampDays = []
+    state.activityLog = {}
     state.dailyCelebrate = false
     state.wrongAttemptsOnCurrent = 0
     state.trace = createTraceSnapshot()
@@ -1953,6 +1991,7 @@ export function createAppSession(deps: SessionDeps = {}) {
     suggestedMasteredIds,
     reviewStats,
     dueReviewList,
+    weeklyReport,
     dailyStreak,
     today,
     ensureDailyQuest,
